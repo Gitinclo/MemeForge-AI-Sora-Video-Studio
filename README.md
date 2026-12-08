@@ -80,8 +80,8 @@ Explore a structured crossover lore engine inside `UnifiedTimelineTab` & `TierCo
 
 ### 1. Installation
 ```bash
-git clone <repository-url>
-cd memeforge-ai-leo-video-studio
+git clone https://github.com/Gitinclo/MemeForge-AI-Sora-Video-Studio.git
+cd MemeForge-AI-Sora-Video-Studio
 npm install
 ```
 

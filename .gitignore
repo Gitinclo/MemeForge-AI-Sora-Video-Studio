@@ -1,5 +1,6 @@
 # Dependencies
 node_modules/
+bun.lock
 .pnp
 .pnp.js
 
@@ -67,6 +68,7 @@ Thumbs.db
 *.sublime-workspace
 
 # Temporary Caches
+.aistudio/
 .cache/
 .vite/
 .temp/

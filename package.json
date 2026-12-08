@@ -3,6 +3,14 @@
   "private": true,
   "version": "2.3.0",
   "type": "module",
+  "homepage": "https://github.com/Gitinclo/MemeForge-AI-Sora-Video-Studio#readme",
+  "bugs": {
+    "url": "https://github.com/Gitinclo/MemeForge-AI-Sora-Video-Studio/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Gitinclo/MemeForge-AI-Sora-Video-Studio.git"
+  },
   "scripts": {
     "dev": "tsx server.ts",
     "build": "vite build",
