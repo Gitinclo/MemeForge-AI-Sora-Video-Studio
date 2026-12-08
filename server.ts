@@ -2,7 +2,20 @@ import express, { Request, Response } from 'express';
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import {
+  ANIMATION_STYLES,
+  AnimationStyleId,
+  AspectRatioId,
+  CameraMotionId,
+  VALID_CAMERA_MOTIONS,
+  VALID_MOTIFS,
+  VisualMotifId,
+  compilePromptToStoryboard,
+  getStylePalette,
+  recalculateProjectDuration,
+} from './src/utils/textToAnimationEngine';
+import { buildStudioHealthPayload, STUDIO_VERSION } from './src/utils/studioHealth';
 
 dotenv.config();
 
@@ -275,7 +288,7 @@ app.post('/api/chat-director', async (req: Request, res: Response) => {
       contents: formattedContents,
       config: {
         systemInstruction: `You are an elite creative Co-Director and meme strategist specializing in comedic timing, internet subcultures, viral framing, typography choices, and video scene pacing. Your role is: ${role}. Be witty, practical, concise, and give actionable suggestions for text, composition, and colors.`,
-        ...(deepThinking ? { thinkingConfig: { thinkingLevel: 'HIGH' as any } } : {})
+        ...(deepThinking ? { thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH } } : {})
       },
     });
 
@@ -1016,6 +1029,170 @@ app.get('/api/architecture/06-11-2026', (_req: Request, res: Response) => {
 });
 
 
+// 5. Text-to-Animation Multi-Scene Storyboard Director (Gemini 4 Hydrogen + Deterministic Compiler)
+app.post('/api/animation/storyboard', async (req: Request, res: Response) => {
+  try {
+    const {
+      prompt = '',
+      style = 'cosmic-odyssey',
+      aspectRatio = '16:9',
+      fps = 30,
+      sceneCount = 5,
+    } = req.body as {
+      prompt?: string;
+      style?: AnimationStyleId;
+      aspectRatio?: AspectRatioId;
+      fps?: 24 | 30 | 60;
+      sceneCount?: number;
+    };
+
+    const safePrompt = typeof prompt === 'string' ? prompt.slice(0, 2000).trim() : '';
+    if (!safePrompt) {
+      return res.status(400).json({ error: 'Animation text prompt is required' });
+    }
+
+    const validStyle: AnimationStyleId = ANIMATION_STYLES.some((s) => s.id === style)
+      ? style
+      : 'cosmic-odyssey';
+    const validAspect: AspectRatioId = ['16:9', '9:16', '1:1'].includes(aspectRatio)
+      ? aspectRatio
+      : '16:9';
+    const validFps: 24 | 30 | 60 = fps === 24 || fps === 60 ? fps : 30;
+    const clampedScenes = Math.max(2, Math.min(6, Number(sceneCount) || 5));
+
+    const fallbackProject = compilePromptToStoryboard(safePrompt, validStyle, {
+      aspectRatio: validAspect,
+      fps: validFps,
+    });
+
+    if (!hasApiKey) {
+      return res.json({
+        success: true,
+        project: fallbackProject,
+      });
+    }
+
+    try {
+      const stylePalette = getStylePalette(validStyle);
+      const aiPromise = ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: `Break this story or visual prompt into ${clampedScenes} sequential animated scenes for a procedural 2D motion video generator.
+Prompt: "${safePrompt}"
+Visual Style: "${validStyle}"
+Allowed motifs: ${VALID_MOTIFS.join(', ')}
+Allowed camera motions: ${VALID_CAMERA_MOTIONS.join(', ')}`,
+        config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          systemInstruction:
+            'You are an animation director. Produce concise, cinematic scene titles, short one-sentence narrator captions, visual prompts, and appropriate motifs and camera moves from the allowed lists.',
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              title: { type: Type.STRING },
+              scenes: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    title: { type: Type.STRING },
+                    narration: { type: Type.STRING },
+                    visualPrompt: { type: Type.STRING },
+                    durationSec: { type: Type.NUMBER },
+                    motif: { type: Type.STRING },
+                    cameraMotion: { type: Type.STRING },
+                  },
+                  required: ['title', 'narration', 'visualPrompt', 'durationSec', 'motif', 'cameraMotion'],
+                },
+              },
+            },
+            required: ['title', 'scenes'],
+          },
+        },
+      });
+      const timeoutPromise = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('Storyboard generation timeout')), 7500)
+      );
+      const response = await Promise.race([aiPromise, timeoutPromise]);
+
+      const parsed = JSON.parse(response.text || '{}') as {
+        title?: string;
+        scenes?: Array<{
+          title?: string;
+          narration?: string;
+          visualPrompt?: string;
+          durationSec?: number;
+          motif?: string;
+          cameraMotion?: string;
+        }>;
+      };
+
+      if (Array.isArray(parsed.scenes) && parsed.scenes.length >= 2) {
+        const mappedScenes = parsed.scenes.slice(0, 6).map((s, idx) => {
+          const motif: VisualMotifId = VALID_MOTIFS.includes(s.motif as VisualMotifId)
+            ? (s.motif as VisualMotifId)
+            : fallbackProject.scenes[idx % fallbackProject.scenes.length].motif;
+          const cameraMotion: CameraMotionId = VALID_CAMERA_MOTIONS.includes(
+            s.cameraMotion as CameraMotionId
+          )
+            ? (s.cameraMotion as CameraMotionId)
+            : fallbackProject.scenes[idx % fallbackProject.scenes.length].cameraMotion;
+          const durationSec = Math.max(2, Math.min(8, Math.round(Number(s.durationSec) || 4)));
+
+          return {
+            id: `scene_ai_${idx + 1}`,
+            index: idx,
+            title: (s.title || `Scene ${idx + 1}`).slice(0, 48),
+            narration: (s.narration || safePrompt).slice(0, 180),
+            visualPrompt: (s.visualPrompt || safePrompt).slice(0, 240),
+            durationSec,
+            motif,
+            cameraMotion,
+            palette: (idx % 2 === 0
+              ? stylePalette
+              : [stylePalette[1], stylePalette[2], stylePalette[0]]) as [string, string, string],
+            particleDensity: 100 + (idx % 3) * 15,
+          };
+        });
+
+        return res.json({
+          success: true,
+          project: {
+            id: `anim_ai_${Date.now()}`,
+            title: (parsed.title || fallbackProject.title).slice(0, 64),
+            sourcePrompt: safePrompt,
+            style: validStyle,
+            aspectRatio: validAspect,
+            fps: validFps,
+            scenes: mappedScenes,
+            totalDurationSec: recalculateProjectDuration(mappedScenes),
+            engineUsed: 'Gemini 4 Hydrogen Storyboard Director',
+          },
+        });
+      }
+    } catch (aiErr) {
+      console.warn('Gemini 4 Hydrogen animation storyboard fallback:', aiErr);
+    }
+
+    return res.json({
+      success: true,
+      project: fallbackProject,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err.message || 'Animation storyboard generation failed' });
+  }
+});
+
+// 6. Full-Stack Studio Health & Capability Endpoint
+app.get('/api/health', (_req: Request, res: Response) => {
+  return res.json(
+    buildStudioHealthPayload({
+      geminiConfigured: hasApiKey,
+      epochMs: Date.now(),
+    })
+  );
+});
+
 // Vite middleware in dev or static files in production
 async function startServer() {
   try {
@@ -1028,8 +1205,8 @@ async function startServer() {
       });
       app.use(vite.middlewares);
 
-      // SPA fallback route: transform and serve index.html for any client route
-      app.use('*', async (req, res, next) => {
+      // SPA fallback route (Express 5 compatible): transform and serve index.html for GET routes
+      app.use(async (req, res, next) => {
         if (req.method !== 'GET') return next();
         const url = req.originalUrl;
         try {
@@ -1044,13 +1221,13 @@ async function startServer() {
       });
     } else {
       app.use(express.static(path.join(__dirname, 'dist')));
-      app.get('*', (_req, res) => {
+      app.get('/{*splat}', (_req, res) => {
         res.sendFile(path.join(__dirname, 'dist', 'index.html'));
       });
     }
 
     const server = app.listen(PORT, HOST, () => {
-      console.log(`\n  VITE v6.1.1  ready in 120 ms\n`);
+      console.log(`\n  MemeForge 2060 Studio v${STUDIO_VERSION} (Express 5 + Vite 8) ready\n`);
       console.log(`  ➜  Local:   http://localhost:${PORT}/`);
       console.log(`  ➜  Network: http://${HOST}:${PORT}/`);
       console.log(`  Server running on http://${HOST}:${PORT}\n`);

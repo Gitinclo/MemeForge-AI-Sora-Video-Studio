@@ -21,7 +21,7 @@ import {
   Flame,
   Crown,
   Lock,
-  Youtube,
+  SquarePlay as Youtube,
   Cpu,
   GitBranch,
   FileCode,

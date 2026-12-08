@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  Youtube,
+  SquarePlay as Youtube,
   Sparkles,
   Upload,
   CheckCircle2,

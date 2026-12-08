@@ -19,7 +19,10 @@ import { HoloSpatialCanvasTab } from './components/HoloSpatialCanvasTab';
 import { QuantumEngineHubTab } from './components/QuantumEngineHubTab';
 import { MultiAgentDirectorTab } from './components/MultiAgentDirectorTab';
 import { Epoch2060DiagnosticTab } from './components/Epoch2060DiagnosticTab';
+import { UnifiedTimelineTab } from './components/UnifiedTimelineTab';
+import { TextToAnimationTab } from './components/TextToAnimationTab';
 import { HardwareArchitectureModal } from './components/HardwareArchitectureModal';
+import { QuantumClipHandoffPayload } from './types/cinemaEngine';
 import { MEME_TEMPLATES } from './data/memeTemplates';
 import { UserSubscription } from './types/subscription';
 import {
@@ -72,7 +75,7 @@ import {
   Crown,
   Building2,
   Boxes,
-  Youtube,
+  SquarePlay as Youtube,
   Briefcase,
   Box,
   Cpu,
@@ -80,12 +83,43 @@ import {
   MoreVertical,
   X,
   Server,
+  BookOpen,
+  Clapperboard,
 } from 'lucide-react';
 
+type StudioTab =
+  | 'quantum'
+  | 'animation'
+  | 'chronicles'
+  | 'holo'
+  | 'director'
+  | 'epoch'
+  | 'enterprise'
+  | 'meme'
+  | 'leo'
+  | 'cinema'
+  | 'youtube'
+  | 'team'
+  | 'market';
+
+const TAB_TO_MODE: Record<StudioTab, 'synthesize' | 'composite' | 'compute'> = {
+  quantum: 'synthesize',
+  animation: 'synthesize',
+  chronicles: 'synthesize',
+  director: 'synthesize',
+  leo: 'synthesize',
+  meme: 'synthesize',
+  holo: 'composite',
+  cinema: 'composite',
+  youtube: 'composite',
+  team: 'composite',
+  epoch: 'compute',
+  enterprise: 'compute',
+  market: 'compute',
+};
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState<
-    'quantum' | 'holo' | 'director' | 'epoch' | 'enterprise' | 'meme' | 'leo' | 'cinema' | 'youtube' | 'team' | 'market'
-  >('quantum');
+  const [activeTab, setActiveTab] = useState<StudioTab>('quantum');
   const [quantumScenePrompt, setQuantumScenePrompt] = useState<string>(
     '2060 Quantum temporal vortex cascading through neon spacetime crystals'
   );
@@ -97,6 +131,18 @@ export default function App() {
   const [subscriptionModalCategory, setSubscriptionModalCategory] = useState<'individual' | 'company'>('individual');
   const [legalDocModal, setLegalDocModal] = useState<'terms' | 'privacy' | null>(null);
   const [isArchModalOpen, setIsArchModalOpen] = useState(false);
+  const [quantumHandoffClip, setQuantumHandoffClip] = useState<QuantumClipHandoffPayload | null>(null);
+  const [animationPromptState, setAnimationPromptState] = useState<{
+    prompt?: string;
+    presetId?: string;
+    nonce: number;
+  }>({ presetId: 'master-timeline', nonce: 0 });
+  const [studioModeFilter, setStudioModeFilter] = useState<'all' | 'synthesize' | 'composite' | 'compute'>('all');
+
+  const navigateToTab = (tab: StudioTab) => {
+    setActiveTab(tab);
+    setStudioModeFilter((prev) => (prev === 'all' ? 'all' : TAB_TO_MODE[tab]));
+  };
 
   // User Subscription State (persisted in localStorage, default Free)
   const [subscription, setSubscription] = useState<UserSubscription>(() => {
@@ -620,22 +666,37 @@ export default function App() {
   };
 
   // Stickers management
-  const handleAddSticker = (type: MemeSticker['type'], emoji: string, label: string) => {
+  const handleAddSticker = (
+    type: MemeSticker['type'],
+    emoji: string,
+    label: string,
+    scale = 1
+  ) => {
     const newSticker: MemeSticker = {
-      id: `stk_${Date.now()}`,
+      id: `stk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       type,
       emoji,
       label,
       x: 50 + (Math.random() * 20 - 10),
       y: 50 + (Math.random() * 20 - 10),
-      scale: 1,
+      scale,
       rotation: 0,
     };
     setStickers((prev) => [...prev, newSticker]);
   };
 
+  const handleUpdateStickerPosition = (id: string, x: number, y: number) => {
+    setStickers((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, x, y } : s))
+    );
+  };
+
   const handleRemoveSticker = (id: string) => {
     setStickers((prev) => prev.filter((s) => s.id !== id));
+  };
+
+  const handleClearStickers = () => {
+    setStickers([]);
   };
 
   // Rollback to historical snapshot (BUG FIX: properly restores custom imageSrc)
@@ -841,7 +902,7 @@ export default function App() {
       (canvas as any).restoreInteractiveSelection?.();
       setCanvasSnapshotForYouTube(dataUrl);
     }
-    setActiveTab('youtube');
+    navigateToTab('youtube');
   };
 
   const handleUpdateAudioConfig = (updates: Partial<MemeAudioConfig>) => {
@@ -934,29 +995,30 @@ export default function App() {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       {/* Top Main Navigation Header - 2060 Cybernetic Dark HUD */}
-      <header className="sticky top-0 z-40 bg-[#080C14]/95 backdrop-blur-xl border-b border-slate-800/80 px-3 sm:px-6 py-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
-        {/* Mobile Row 1 / Desktop Zone 1: Brand Wordmark & Mobile Quick Actions */}
-        <div className="flex items-center justify-between lg:justify-start gap-3 w-full lg:w-auto shrink-0">
-          <div className="flex items-center gap-2.5">
+      <header className="sticky top-0 z-40 w-full overflow-x-hidden bg-[#080C14]/95 backdrop-blur-xl border-b border-slate-800/80 px-3 sm:px-6 py-2.5 flex flex-col gap-2">
+        {/* Row 1: Brand Identity (Left) + Studio Quick Actions (Right) */}
+        <div className="flex items-center justify-between gap-2 w-full min-w-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
             <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-cyan-500 via-indigo-600 to-purple-600 flex items-center justify-center text-slate-950 font-black shadow-md shadow-cyan-500/20 shrink-0">
               <Cpu className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap">
                 <span className="text-sm sm:text-base font-extrabold tracking-tight text-white whitespace-nowrap">
                   MemeForge 2060
                 </span>
                 <button
                   type="button"
                   onClick={() => setIsArchModalOpen(true)}
-                  className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-950/90 hover:bg-cyan-900 text-cyan-300 border border-cyan-700/80 uppercase cursor-pointer flex items-center gap-1 transition-colors"
+                  className="text-[9px] sm:text-[10px] font-mono px-1.5 sm:px-2 py-0.5 rounded bg-cyan-950/90 hover:bg-cyan-900 text-cyan-300 border border-cyan-700/80 uppercase cursor-pointer flex items-center gap-1 transition-colors whitespace-nowrap shrink-0"
                   title="Inspect 06/11/2026 Hardware Architect & Software Architecture Specifications"
                 >
-                  <span>06/11/2026 ARCHITECT</span>
-                  <Server className="w-3 h-3 text-cyan-400" />
+                  <span>06/11/2026</span>
+                  <span className="hidden sm:inline">ARCHITECT</span>
+                  <Server className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-cyan-400" />
                 </button>
               </div>
-              <div className="text-[10px] text-slate-400 hidden xl:flex items-center gap-1.5 font-mono">
+              <div className="text-[10px] text-slate-400 hidden lg:flex items-center gap-1.5 font-mono">
                 <span>Quantum DiT</span>
                 <span aria-hidden="true">·</span>
                 <span>Holo 3D</span>
@@ -967,15 +1029,15 @@ export default function App() {
           </div>
 
           {/* Mobile Right: Compact Plan & Overflow Menu (Hidden on Desktop) */}
-          <div className="flex lg:hidden items-center gap-2">
+          <div className="flex lg:hidden items-center gap-1.5 shrink-0">
             <button
               onClick={() => {
                 setSubscriptionModalCategory(subscription.plan === 'company_team' ? 'company' : 'individual');
                 setIsSubscriptionModalOpen(true);
               }}
-              className="min-h-[38px] px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 bg-slate-900 border border-slate-800 text-amber-300 hover:text-white"
+              className="min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 bg-slate-900 border border-slate-800 text-amber-300 hover:text-white whitespace-nowrap"
             >
-              <Crown className="w-3.5 h-3.5 text-amber-400" />
+              <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />
               <span>
                 {subscription.isActive && subscription.plan === 'company_team'
                   ? 'Team'
@@ -987,230 +1049,322 @@ export default function App() {
 
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="min-h-[38px] min-w-[38px] p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white flex items-center justify-center transition-colors"
+              aria-label="More Actions"
+              className="min-h-[36px] min-w-[36px] p-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white flex items-center justify-center transition-colors shrink-0"
               title="More Actions"
             >
               {isMobileMenuOpen ? <X className="w-4 h-4 text-cyan-400" /> : <MoreVertical className="w-4 h-4" />}
             </button>
           </div>
-        </div>
 
-        {/* Mobile Row 2 / Desktop Zone 2: Studio Navigation Tabs with Smooth Horizontal Scroll */}
-        <div className="w-full lg:w-auto overflow-x-auto touch-pan-x flex items-center gap-1.5 p-1 bg-slate-900/90 rounded-xl border border-slate-800 no-scrollbar">
-          <button
-            onClick={() => setActiveTab('quantum')}
-            className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
-              activeTab === 'quantum'
-                ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/20'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <Cpu className="w-3.5 h-3.5" />
-            <span>Quantum DiT</span>
-          </button>
+          {/* Desktop Right: Quick Action Buttons (Hidden on Mobile) */}
+          <div className="hidden lg:flex items-center gap-2 shrink-0">
+            {/* PWA Install Button */}
+            <PWAInstallButton />
 
-          <button
-            onClick={() => setActiveTab('holo')}
-            className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
-              activeTab === 'holo'
-                ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/20'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <Box className="w-3.5 h-3.5" />
-            <span>Holo 3D</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('director')}
-            className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
-              activeTab === 'director'
-                ? 'bg-purple-600 text-white shadow-md shadow-purple-600/20'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            <span>AI Directors</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('epoch')}
-            className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
-              activeTab === 'epoch'
-                ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Epoch 2060</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('enterprise')}
-            className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
-              activeTab === 'enterprise'
-                ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <Briefcase className="w-3.5 h-3.5 text-blue-400" />
-            <span>Enterprise B2B</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('meme')}
-            className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
-              activeTab === 'meme'
-                ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <span className="text-xs">🎭</span>
-            <span>Meme 2D</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('cinema')}
-            className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
-              activeTab === 'cinema'
-                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <Boxes className="w-3.5 h-3.5" />
-            <span>Cinema VFX</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('market')}
-            className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
-              activeTab === 'market'
-                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <ShoppingBag className="w-3.5 h-3.5" />
-            <span>Market</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('leo')}
-            className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
-              activeTab === 'leo'
-                ? 'bg-purple-600 text-white shadow-md shadow-purple-600/20'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <Film className="w-3.5 h-3.5" />
-            <span>LEO 8K</span>
-          </button>
-
-          <button
-            onClick={() => handleOpenYouTubePublishFromMeme()}
-            className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
-              activeTab === 'youtube'
-                ? 'bg-red-600 text-white shadow-md shadow-red-600/30'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <Youtube className="w-3.5 h-3.5 text-red-500" />
-            <span>YouTube</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('team')}
-            className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
-              activeTab === 'team'
-                ? 'bg-cyan-600 text-white shadow-md shadow-cyan-600/20'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            <span>Team</span>
-          </button>
-        </div>
-
-        {/* Desktop Zone 3: Quick Action Buttons (Hidden on Mobile) */}
-        <div className="hidden lg:flex items-center gap-2 shrink-0">
-          {/* 06/11/2026 Hardware Architect & Software Architecture Specs */}
-          <button
-            onClick={() => setIsArchModalOpen(true)}
-            className="min-h-[38px] px-3 py-1.5 bg-cyan-950/80 hover:bg-cyan-900 text-cyan-300 hover:text-cyan-200 rounded-xl border border-cyan-800/80 text-xs font-mono font-semibold flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
-            title="Inspect 06/11/2026 Hardware Architect & Software Architecture Specs"
-          >
-            <Server className="w-4 h-4 text-cyan-400" />
-            <span>06/11/2026 Architect</span>
-          </button>
-
-          {/* PWA Install Button */}
-          <PWAInstallButton />
-
-          {/* Subscription Plan button (Individual ₹999/mo or Team ₹99,999/mo) */}
-          <button
-            onClick={() => {
-              setSubscriptionModalCategory(subscription.plan === 'company_team' ? 'company' : 'individual');
-              setIsSubscriptionModalOpen(true);
-            }}
-            className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all shadow-sm ${
-              subscription.isActive && subscription.plan === 'company_team'
-                ? 'bg-gradient-to-r from-purple-600/30 via-indigo-600/30 to-cyan-500/30 hover:from-purple-600/40 text-cyan-300 border border-cyan-500/50'
-                : subscription.isActive && subscription.plan === 'india_pro'
-                ? 'bg-gradient-to-r from-emerald-500/20 to-teal-500/20 hover:from-emerald-500/30 text-emerald-300 border border-emerald-500/40'
-                : 'bg-gradient-to-r from-amber-500/20 via-purple-500/20 to-indigo-500/20 hover:from-amber-500/30 text-amber-300 hover:text-white border border-amber-500/40'
-            }`}
-            title="Manage Subscriptions: Individual Pro (₹999/mo) or Team Enterprise (₹99,999/mo)"
-          >
-            {subscription.isActive && subscription.plan === 'company_team' ? (
-              <Building2 className="w-4 h-4 text-cyan-400" />
-            ) : (
-              <Crown className="w-4 h-4 text-amber-400" />
-            )}
-            <span className="w-3.5 h-2.5 rounded-xs overflow-hidden flex flex-col border border-white/20 shrink-0">
-              <span className="h-1/3 bg-[#FF9933] w-full" />
-              <span className="h-1/3 bg-white w-full flex items-center justify-center">
-                <span className="w-0.5 h-0.5 rounded-full bg-[#000080]" />
-              </span>
-              <span className="h-1/3 bg-[#138808] w-full" />
-            </span>
-            <span>
-              {subscription.isActive && subscription.plan === 'company_team'
-                ? 'Team (₹99,999)'
-                : subscription.isActive && subscription.plan === 'india_pro'
-                ? 'Pro (₹999)'
-                : 'Plans: ₹999 / ₹99,999'}
-            </span>
-          </button>
-
-          {/* Android APK & AAB Packaging Modal Button */}
-          <button
-            onClick={() => setIsAndroidModalOpen(true)}
-            className="min-h-[38px] px-3 py-1.5 bg-gradient-to-r from-emerald-500/15 to-cyan-500/15 hover:from-emerald-500/25 hover:to-cyan-500/25 text-emerald-300 hover:text-emerald-200 rounded-xl border border-emerald-500/30 text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm"
-            title="Build and export Android APK & AAB packages"
-          >
-            <Smartphone className="w-4 h-4 text-emerald-400" />
-            <span>Export APK</span>
-          </button>
-
-          {/* AI Co-Director / Comedy writer button */}
-          <button
-            onClick={() => setIsDirectorChatOpen(true)}
-            className="min-h-[38px] px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-amber-300 rounded-xl border border-slate-800 text-xs font-bold flex items-center gap-1.5 transition-colors"
-            title="Ask AI Co-Director for joke ideas"
-          >
-            <MessageSquare className="w-4 h-4 text-purple-400" />
-            <span>AI Director</span>
-          </button>
-
-          {/* Core Feature: Magic Caption Prominent Button */}
-          {activeTab === 'meme' && (
+            {/* Subscription Plan button (Individual ₹999/mo or Team ₹99,999/mo) */}
             <button
-              onClick={() => setIsMagicCaptionOpen(true)}
-              className="min-h-[38px] px-3.5 py-1.5 bg-gradient-to-r from-amber-500 via-purple-600 to-indigo-600 hover:from-amber-400 hover:to-indigo-500 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-lg shadow-purple-500/25 transition-all"
+              onClick={() => {
+                setSubscriptionModalCategory(subscription.plan === 'company_team' ? 'company' : 'individual');
+                setIsSubscriptionModalOpen(true);
+              }}
+              className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all shadow-sm whitespace-nowrap ${
+                subscription.isActive && subscription.plan === 'company_team'
+                  ? 'bg-gradient-to-r from-purple-600/30 via-indigo-600/30 to-cyan-500/30 hover:from-purple-600/40 text-cyan-300 border border-cyan-500/50'
+                  : subscription.isActive && subscription.plan === 'india_pro'
+                  ? 'bg-gradient-to-r from-emerald-500/20 to-teal-500/20 hover:from-emerald-500/30 text-emerald-300 border border-emerald-500/40'
+                  : 'bg-gradient-to-r from-amber-500/20 via-purple-500/20 to-indigo-500/20 hover:from-amber-500/30 text-amber-300 hover:text-white border border-amber-500/40'
+              }`}
+              title="Manage Subscriptions: Individual Pro (₹999/mo) or Team Enterprise (₹99,999/mo)"
             >
-              <Wand2 className="w-4 h-4 text-amber-300" />
-              <span>Magic Caption</span>
+              {subscription.isActive && subscription.plan === 'company_team' ? (
+                <Building2 className="w-4 h-4 text-cyan-400" />
+              ) : (
+                <Crown className="w-4 h-4 text-amber-400" />
+              )}
+              <span className="w-3.5 h-2.5 rounded-xs overflow-hidden flex flex-col border border-white/20 shrink-0">
+                <span className="h-1/3 bg-[#FF9933] w-full" />
+                <span className="h-1/3 bg-white w-full flex items-center justify-center">
+                  <span className="w-0.5 h-0.5 rounded-full bg-[#000080]" />
+                </span>
+                <span className="h-1/3 bg-[#138808] w-full" />
+              </span>
+              <span>
+                {subscription.isActive && subscription.plan === 'company_team'
+                  ? 'Team (₹99,999)'
+                  : subscription.isActive && subscription.plan === 'india_pro'
+                  ? 'Pro (₹999)'
+                  : 'Plans: ₹999 / ₹99,999'}
+              </span>
             </button>
-          )}
+
+            {/* Android APK & AAB Packaging Modal Button */}
+            <button
+              onClick={() => setIsAndroidModalOpen(true)}
+              className="min-h-[38px] px-3 py-1.5 bg-gradient-to-r from-emerald-500/15 to-cyan-500/15 hover:from-emerald-500/25 hover:to-cyan-500/25 text-emerald-300 hover:text-emerald-200 rounded-xl border border-emerald-500/30 text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm whitespace-nowrap"
+              title="Build and export Android APK & AAB packages"
+            >
+              <Smartphone className="w-4 h-4 text-emerald-400" />
+              <span>Export APK</span>
+            </button>
+
+            {/* AI Co-Director / Comedy writer button */}
+            <button
+              onClick={() => setIsDirectorChatOpen(true)}
+              className="min-h-[38px] px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-amber-300 rounded-xl border border-slate-800 text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              title="Ask AI Co-Director for joke ideas"
+            >
+              <MessageSquare className="w-4 h-4 text-purple-400" />
+              <span>AI Director</span>
+            </button>
+
+            {/* Core Feature: Magic Caption Prominent Button */}
+            {activeTab === 'meme' && (
+              <button
+                onClick={() => setIsMagicCaptionOpen(true)}
+                className="min-h-[38px] px-3.5 py-1.5 bg-gradient-to-r from-amber-500 via-purple-600 to-indigo-600 hover:from-amber-400 hover:to-indigo-500 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-lg shadow-purple-500/25 transition-all whitespace-nowrap"
+              >
+                <Wand2 className="w-4 h-4 text-amber-300" />
+                <span>Magic Caption</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Row 2: 3-Mode Studio Grouping + Filtered Studio Tabs */}
+        <div className="flex flex-col md:flex-row md:items-center gap-1.5 sm:gap-2 w-full min-w-0">
+          {/* 3-Mode Studio Grouping: Synthesize, Composite, Compute */}
+          <div className="flex items-center justify-between sm:justify-start gap-1 bg-slate-900/95 p-1 rounded-xl border border-slate-800 text-[11px] font-mono shrink-0 overflow-x-auto no-scrollbar">
+            <button
+              onClick={() => setStudioModeFilter('all')}
+              className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                studioModeFilter === 'all'
+                  ? 'bg-slate-800 text-white font-bold'
+                  : 'text-slate-500 hover:text-slate-300'
+              }`}
+            >
+              ALL
+            </button>
+            <button
+              onClick={() => {
+                setStudioModeFilter('synthesize');
+                if (['holo', 'cinema', 'youtube', 'team', 'epoch', 'enterprise', 'market'].includes(activeTab)) {
+                  setActiveTab('quantum');
+                }
+              }}
+              className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap ${
+                studioModeFilter === 'synthesize'
+                  ? 'bg-cyan-950 text-cyan-300 font-bold border border-cyan-800/80 shadow-sm'
+                  : 'text-slate-400 hover:text-cyan-300'
+              }`}
+            >
+              SYNTHESIZE
+            </button>
+            <button
+              onClick={() => {
+                setStudioModeFilter('composite');
+                if (['quantum', 'animation', 'chronicles', 'director', 'leo', 'meme', 'epoch', 'enterprise', 'market'].includes(activeTab)) {
+                  setActiveTab('cinema');
+                }
+              }}
+              className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap ${
+                studioModeFilter === 'composite'
+                  ? 'bg-indigo-950 text-indigo-300 font-bold border border-indigo-800/80 shadow-sm'
+                  : 'text-slate-400 hover:text-indigo-300'
+              }`}
+            >
+              COMPOSITE
+            </button>
+            <button
+              onClick={() => {
+                setStudioModeFilter('compute');
+                if (['quantum', 'animation', 'chronicles', 'director', 'leo', 'meme', 'holo', 'cinema', 'youtube', 'team'].includes(activeTab)) {
+                  setActiveTab('epoch');
+                }
+              }}
+              className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap ${
+                studioModeFilter === 'compute'
+                  ? 'bg-emerald-950 text-emerald-300 font-bold border border-emerald-800/80 shadow-sm'
+                  : 'text-slate-400 hover:text-emerald-300'
+              }`}
+            >
+              COMPUTE
+            </button>
+          </div>
+
+          {/* Studio Navigation Tabs with Smooth Horizontal Scroll */}
+          <div className="flex-1 min-w-0 overflow-x-auto touch-pan-x flex items-center gap-1.5 p-1 bg-slate-900/90 rounded-xl border border-slate-800 no-scrollbar">
+            {/* SYNTHESIZE TABS */}
+            {(studioModeFilter === 'all' || studioModeFilter === 'synthesize') && (
+              <>
+                <button
+                  onClick={() => setActiveTab('quantum')}
+                  className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
+                    activeTab === 'quantum'
+                      ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/20'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Cpu className="w-3.5 h-3.5" />
+                  <span>Quantum DiT</span>
+                </button>
+
+                <button
+                  onClick={() => setActiveTab('animation')}
+                  className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
+                    activeTab === 'animation'
+                      ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/20'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Clapperboard className="w-3.5 h-3.5" />
+                  <span>Text-to-Animation</span>
+                </button>
+
+                <button
+                  onClick={() => setActiveTab('chronicles')}
+                  className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
+                    activeTab === 'chronicles'
+                      ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>Chronicles</span>
+                </button>
+
+                <button
+                  onClick={() => setActiveTab('director')}
+                  className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
+                    activeTab === 'director'
+                      ? 'bg-purple-600 text-white shadow-md shadow-purple-600/20'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  <span>AI Directors</span>
+                </button>
+
+                <button
+                  onClick={() => setActiveTab('leo')}
+                  className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
+                    activeTab === 'leo'
+                      ? 'bg-purple-600 text-white shadow-md shadow-purple-600/20'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Film className="w-3.5 h-3.5" />
+                  <span>LEO 8K</span>
+                </button>
+
+                <button
+                  onClick={() => setActiveTab('meme')}
+                  className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
+                    activeTab === 'meme'
+                      ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <span className="text-xs">🎭</span>
+                  <span>Meme 2D</span>
+                </button>
+              </>
+            )}
+
+            {/* COMPOSITE TABS */}
+            {(studioModeFilter === 'all' || studioModeFilter === 'composite') && (
+              <>
+                <button
+                  onClick={() => setActiveTab('holo')}
+                  className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
+                    activeTab === 'holo'
+                      ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/20'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Box className="w-3.5 h-3.5" />
+                  <span>Holo 3D</span>
+                </button>
+
+                <button
+                  onClick={() => setActiveTab('cinema')}
+                  className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
+                    activeTab === 'cinema'
+                      ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Boxes className="w-3.5 h-3.5" />
+                  <span>Cinema VFX</span>
+                </button>
+
+                <button
+                  onClick={() => handleOpenYouTubePublishFromMeme()}
+                  className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
+                    activeTab === 'youtube'
+                      ? 'bg-red-600 text-white shadow-md shadow-red-600/30'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Youtube className="w-3.5 h-3.5 text-red-500" />
+                  <span>YouTube</span>
+                </button>
+
+                <button
+                  onClick={() => setActiveTab('team')}
+                  className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
+                    activeTab === 'team'
+                      ? 'bg-cyan-600 text-white shadow-md shadow-cyan-600/20'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  <span>Team</span>
+                </button>
+              </>
+            )}
+
+            {/* COMPUTE TABS */}
+            {(studioModeFilter === 'all' || studioModeFilter === 'compute') && (
+              <>
+                <button
+                  onClick={() => setActiveTab('epoch')}
+                  className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
+                    activeTab === 'epoch'
+                      ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Epoch 2060</span>
+                </button>
+
+                <button
+                  onClick={() => setActiveTab('enterprise')}
+                  className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
+                    activeTab === 'enterprise'
+                      ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <Briefcase className="w-3.5 h-3.5 text-blue-400" />
+                  <span>Enterprise B2B</span>
+                </button>
+
+                <button
+                  onClick={() => setActiveTab('market')}
+                  className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all flex items-center gap-1.5 ${
+                    activeTab === 'market'
+                      ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <ShoppingBag className="w-3.5 h-3.5" />
+                  <span>Market</span>
+                </button>
+              </>
+            )}
+          </div>
         </div>
 
         {/* Mobile Quick Action Dropdown Drawer */}
@@ -1282,10 +1436,42 @@ export default function App() {
         {activeTab === 'quantum' && (
           <QuantumEngineHubTab
             initialPrompt={quantumScenePrompt}
-            onSendToCinema={({ title, prompt }) => {
-              setLeoPublishContext({ title, prompt });
-              setActiveTab('cinema');
+            onSendToCinema={(payload) => {
+              setQuantumHandoffClip(payload);
+              navigateToTab('cinema');
             }}
+          />
+        )}
+
+        {/* TEXT-TO-ANIMATION VIDEO GENERATOR */}
+        {activeTab === 'animation' && (
+          <TextToAnimationTab
+            key={animationPromptState.nonce}
+            initialPrompt={animationPromptState.prompt}
+            initialPresetId={animationPromptState.presetId}
+            onSendToCinema={(payload) => {
+              setQuantumHandoffClip(payload);
+              navigateToTab('cinema');
+            }}
+          />
+        )}
+
+        {/* UNIFIED TIMELINE & CROSSOVER CHRONICLES */}
+        {activeTab === 'chronicles' && (
+          <UnifiedTimelineTab
+            onSendToQuantum={(prompt) => {
+              setQuantumScenePrompt(prompt);
+              navigateToTab('quantum');
+            }}
+            onAnimateStory={(prompt, presetId) => {
+              setAnimationPromptState({
+                prompt,
+                presetId,
+                nonce: Date.now(),
+              });
+              navigateToTab('animation');
+            }}
+            onSendToDirectors={() => navigateToTab('director')}
           />
         )}
 
@@ -1296,7 +1482,7 @@ export default function App() {
             current2DImageSrc={currentImageSrc}
             onSendToQuantum={(prompt) => {
               setQuantumScenePrompt(prompt);
-              setActiveTab('quantum');
+              navigateToTab('quantum');
             }}
           />
         )}
@@ -1305,11 +1491,11 @@ export default function App() {
         {activeTab === 'director' && (
           <MultiAgentDirectorTab
             onApplyCameraAction={(_params) => {
-              setActiveTab('holo');
+              navigateToTab('holo');
             }}
             onSendToQuantum={(prompt) => {
               setQuantumScenePrompt(prompt);
-              setActiveTab('quantum');
+              navigateToTab('quantum');
             }}
           />
         )}
@@ -1324,7 +1510,7 @@ export default function App() {
             onOpenSubscriptionModal={() => setIsSubscriptionModalOpen(true)}
             onSendPromptToLeoStudio={(prompt) => {
               setLeoPublishContext({ title: 'Enterprise B2B Commercial', prompt });
-              setActiveTab('leo');
+              navigateToTab('leo');
             }}
           />
         )}
@@ -1345,6 +1531,7 @@ export default function App() {
                   selectedLayerId={selectedLayerId}
                   onSelectLayer={setSelectedLayerId}
                   onUpdateLayerPosition={handleUpdateLayerPosition}
+                  onUpdateStickerPosition={handleUpdateStickerPosition}
                   onDropImageAsTemplate={handleDropImageAsTemplate}
                   canvasRefOut={canvasRef}
                   isPlayingAudio={isPlayingAudio}
@@ -1410,7 +1597,7 @@ export default function App() {
                           priceCrypto: 0.005,
                           priceUpiInr: 49,
                         });
-                        setActiveTab('market');
+                        navigateToTab('market');
                       }}
                       className="px-3 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 font-bold text-xs rounded-xl border border-emerald-500/30 flex items-center gap-1.5 transition-all"
                       title="Sell this created meme on the marketplace for Crypto & UPI"
@@ -1485,6 +1672,7 @@ export default function App() {
                   stickers={stickers}
                   onAddSticker={handleAddSticker}
                   onRemoveSticker={handleRemoveSticker}
+                  onClearStickers={handleClearStickers}
                   filter={filter}
                   onFilterChange={(f) => {
                     setFilter(f);
@@ -1549,11 +1737,11 @@ export default function App() {
           <LeoStudioTab
             subscription={subscription}
             onOpenSubscriptionModal={() => setIsSubscriptionModalOpen(true)}
-            onOpenCinemaVfx={() => setActiveTab('cinema')}
-            onOpenEnterpriseB2B={() => setActiveTab('enterprise')}
+            onOpenCinemaVfx={() => navigateToTab('cinema')}
+            onOpenEnterpriseB2B={() => navigateToTab('enterprise')}
             onOpenYouTubePublish={(title, prompt) => {
               if (title && prompt) setLeoPublishContext({ title, prompt });
-              setActiveTab('youtube');
+              navigateToTab('youtube');
             }}
           />
         )}
@@ -1563,6 +1751,8 @@ export default function App() {
           <CinemaVfxEditorTab
             subscription={subscription}
             onOpenSubscriptionModal={() => setIsSubscriptionModalOpen(true)}
+            incomingClip={quantumHandoffClip}
+            onClearIncomingClip={() => setQuantumHandoffClip(null)}
           />
         )}
 
@@ -1573,8 +1763,8 @@ export default function App() {
             currentMemeTitle={activeTemplate?.name || 'Meme Masterpiece'}
             leoVideoTitle={leoPublishContext?.title || 'Neon Odyssey: Hyper-Reality'}
             leoVideoPrompt={leoPublishContext?.prompt || 'A cyberpunk courier gliding on an anti-gravity hoverboard through rain-slicked Tokyo skyscrapers, neon reflections, 4K detail'}
-            onOpenMemeStudio={() => setActiveTab('meme')}
-            onOpenLeoStudio={() => setActiveTab('leo')}
+            onOpenMemeStudio={() => navigateToTab('meme')}
+            onOpenLeoStudio={() => navigateToTab('leo')}
           />
         )}
 

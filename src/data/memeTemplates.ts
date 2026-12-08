@@ -1,4 +1,4 @@
-import { MemeTemplate, MemeSticker, MemeMood } from '../types/meme';
+import { MemeTemplate, MemeMood } from '../types/meme';
 
 // Helpers to generate SVG data URIs for meme templates so they never 404
 function svgToUri(svg: string): string {
@@ -587,18 +587,4 @@ export const POPULAR_COLORS = [
   '#a855f7', // Purple
   '#ec4899', // Pink
   '#f97316', // Orange
-];
-
-export const MEME_STICKER_PRESETS: Array<{ type: MemeSticker['type']; label: string; emoji: string }> = [
-  { type: 'deal_with_it', label: 'Sunglasses', emoji: '🕶️' },
-  { type: 'laser_eyes', label: 'Laser Eyes', emoji: '👀' },
-  { type: 'stonks', label: 'Stonks Up', emoji: '📈' },
-  { type: 'not_stonks', label: 'Stonks Down', emoji: '📉' },
-  { type: 'hundred', label: '100 Score', emoji: '💯' },
-  { type: 'fire', label: 'Fire Lit', emoji: '🔥' },
-  { type: 'skull', label: 'Dead / Skull', emoji: '💀' },
-  { type: 'clown', label: 'Clown Mode', emoji: '🤡' },
-  { type: 'verified', label: 'Verified', emoji: '✅' },
-  { type: 'sparkle', label: 'Sparkles', emoji: '✨' },
-  { type: 'crying_laughing', label: 'Crying Laughing', emoji: '😂' },
 ];

@@ -189,3 +189,17 @@ export interface CinemaProjectSpec {
   enableZeroCopyGpu: boolean;
   renderFarmNodes: number;
 }
+
+export interface QuantumClipHandoffPayload {
+  id: string;
+  name: string;
+  previewUrl?: string;
+  durationSeconds: number;
+  spatialResolution: string;
+  fps: number;
+  odeSolver?: string;
+  audioStems?: string[];
+  cameraChoreography?: string;
+  qubitLatticeCoherence?: number;
+  timestampEpochMs: number;
+}

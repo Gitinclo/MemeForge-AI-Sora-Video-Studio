@@ -1,15 +1,15 @@
 {
   "id": "/",
-  "name": "MemeForge AI Studio",
-  "short_name": "MemeForge",
-  "description": "AI-powered meme generator with Magic Caption vision analysis, live font/color editor, trending templates, and LEO cinematic video studio.",
+  "name": "MemeForge 2060 — Quantum & Spatial Studio",
+  "short_name": "MemeForge 2060",
+  "description": "MemeForge 2060 AI Workstation featuring Text-to-Animation Video Synthesis, Quantum-Temporal DiT, 32K Cinema VFX, Holographic 3D Spatial Canvas, Unified Chronicles Codex, and Android APK/AAB packaging.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "theme_color": "#090d16",
-  "background_color": "#090d16",
-  "categories": ["entertainment", "photo", "productivity", "utilities"],
+  "theme_color": "#080c14",
+  "background_color": "#080c14",
+  "categories": ["entertainment", "video", "photo", "productivity", "utilities"],
   "icons": [
     {
       "src": "/pwa-192x192.png",

@@ -58,6 +58,7 @@ import {
   TimelineClip,
   ScopeMode,
   ColorGradeControls,
+  QuantumClipHandoffPayload,
 } from '../types/cinemaEngine';
 import {
   CINEMA_RESOLUTIONS,
@@ -80,11 +81,15 @@ import { UserSubscription } from '../types/subscription';
 interface CinemaVfxEditorTabProps {
   subscription?: UserSubscription;
   onOpenSubscriptionModal?: () => void;
+  incomingClip?: QuantumClipHandoffPayload | null;
+  onClearIncomingClip?: () => void;
 }
 
 export const CinemaVfxEditorTab: React.FC<CinemaVfxEditorTabProps> = ({
   subscription,
   onOpenSubscriptionModal,
+  incomingClip,
+  onClearIncomingClip,
 }) => {
   // Cinema Workspace View: Edit, Color & Scopes, VFX Node Graph, Fairlight Audio, Deliver
   const [workspaceMode, setWorkspaceMode] = useState<'edit' | 'color' | 'vfx' | 'audio' | 'deliver'>('edit');
@@ -97,6 +102,7 @@ export const CinemaVfxEditorTab: React.FC<CinemaVfxEditorTabProps> = ({
   const [currentTicks, setCurrentTicks] = useState<bigint>(0n);
   const [durationTicks, setDurationTicks] = useState<bigint>(10n * TICKS_PER_SECOND_64); // 10 seconds default project
   const [activeTool, setActiveTool] = useState<TimelineTool>('select');
+  const [importedClipToast, setImportedClipToast] = useState<string | null>(null);
 
   // Scopes state
   const [scopes, setScopes] = useState<ScopeMode>({
@@ -248,6 +254,70 @@ export const CinemaVfxEditorTab: React.FC<CinemaVfxEditorTabProps> = ({
       ],
     },
   ]);
+
+  // Non-destructive clip ingestion from Quantum DiT Hub
+  useEffect(() => {
+    if (!incomingClip) return;
+
+    const clipDurationTicks = BigInt(Math.max(1, incomingClip.durationSeconds)) * TICKS_PER_SECOND_64;
+    const clipId = `quantum_clip_${incomingClip.id}_${Date.now()}`;
+
+    // Non-destructive video clip on V1
+    const newVideoClip: TimelineClip = {
+      id: clipId,
+      trackId: 'v1',
+      name: `${incomingClip.name} [${incomingClip.spatialResolution} · ${incomingClip.odeSolver || 'ODE Flow'}]`,
+      startTicks: currentTicks,
+      durationTicks: clipDurationTicks,
+      sourceStartTicks: 0n,
+      color: 'bg-cyan-600/50 border-cyan-400 text-cyan-100',
+      speedMultiplier: 1.0,
+    };
+
+    // Auto-expand timeline duration bounds if clip extends beyond project end
+    const endPositionTicks = currentTicks + clipDurationTicks;
+    if (endPositionTicks > durationTicks) {
+      setDurationTicks(endPositionTicks + 2n * TICKS_PER_SECOND_64);
+    }
+
+    setTracks((prev) => {
+      return prev.map((track) => {
+        if (track.id === 'v1') {
+          return {
+            ...track,
+            clips: [...track.clips, newVideoClip],
+          };
+        }
+        if (track.id === 'a1' && incomingClip.audioStems && incomingClip.audioStems.length > 0) {
+          const newAudioClip: TimelineClip = {
+            id: `audio_${clipId}`,
+            trackId: 'a1',
+            name: `${incomingClip.audioStems[0]} (Quantum Stem)`,
+            startTicks: currentTicks,
+            durationTicks: clipDurationTicks,
+            sourceStartTicks: 0n,
+            color: 'bg-emerald-600/50 border-emerald-400 text-emerald-100',
+            speedMultiplier: 1.0,
+          };
+          return {
+            ...track,
+            clips: [...track.clips, newAudioClip],
+          };
+        }
+        return track;
+      });
+    });
+
+    setWorkspaceMode('edit');
+    setImportedClipToast(
+      `Ingested "${incomingClip.name}" non-destructively into V1 & A1 at ${ticksToTimecode64(currentTicks, projectSpec.frameRate)}`
+    );
+    const timer = setTimeout(() => {
+      setImportedClipToast(null);
+      onClearIncomingClip?.();
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [incomingClip]);
 
   // Compute metrics for current project configuration
   const computeMetrics = calculateUltraComputeMetrics(
@@ -1116,6 +1186,25 @@ export const CinemaVfxEditorTab: React.FC<CinemaVfxEditorTabProps> = ({
 
       {/* BOTTOM: PREMIERE / FINAL CUT MULTI-TRACK 64-BIT TIMELINE */}
       <div className="p-4 rounded-3xl bg-slate-900 border border-slate-800 shadow-2xl space-y-3">
+        {/* Quantum Clip Ingest Notification */}
+        {importedClipToast && (
+          <div className="p-3 rounded-2xl bg-cyan-950/90 border border-cyan-500/60 text-cyan-200 text-xs flex items-center justify-between shadow-lg">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-cyan-400 shrink-0" />
+              <span className="font-medium">{importedClipToast}</span>
+            </div>
+            <button
+              onClick={() => {
+                setImportedClipToast(null);
+                onClearIncomingClip?.();
+              }}
+              className="text-cyan-400 hover:text-white text-[11px] font-mono px-2 py-0.5 rounded bg-cyan-900/60 transition-colors"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {/* Timeline Header & Tools bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
           <div className="flex items-center gap-1.5">

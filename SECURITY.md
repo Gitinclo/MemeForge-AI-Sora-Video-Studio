@@ -6,9 +6,9 @@ We actively maintain and provide security updates for the following versions of 
 
 | Version | Supported          | Security Status |
 | :------ | :----------------- | :-------------- |
-| 1.2.x   | :white_check_mark: | Current Release (Active Support) |
-| 1.1.x   | :white_check_mark: | Maintenance Updates |
-| 1.0.x   | :x:                | Deprecated |
+| 2.3.x   | :white_check_mark: | Current Release (Active Support) |
+| 2.0.x – 2.2.x | :white_check_mark: | Maintenance & Backport Fixes |
+| <= 1.2.x | :x:               | End of Support (Upgrade to 2.3.x) |
 
 ---
 

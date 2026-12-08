@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { TextLayer, MemeSticker, CanvasFilter, MemeAudioConfig } from '../types/meme';
-import { MEME_FONTS, POPULAR_COLORS, MEME_STICKER_PRESETS } from '../data/memeTemplates';
+import { MEME_FONTS, POPULAR_COLORS } from '../data/memeTemplates';
 import { MEME_AUDIO_EFFECTS } from '../utils/memeAudioEngine';
 import { MemeAudioLayerPanel } from './MemeAudioLayerPanel';
+import { EmojiPalette } from './EmojiPalette';
 import {
   Type,
   Palette,
@@ -34,8 +35,9 @@ interface MemeToolbarProps {
   onAddLayer: () => void;
   onRemoveLayer: (id: string) => void;
   stickers: MemeSticker[];
-  onAddSticker: (type: MemeSticker['type'], emoji: string, label: string) => void;
+  onAddSticker: (type: MemeSticker['type'], emoji: string, label: string, scale?: number) => void;
   onRemoveSticker: (id: string) => void;
+  onClearStickers?: () => void;
   filter: CanvasFilter;
   onFilterChange: (filter: CanvasFilter) => void;
   aspectRatio: string;
@@ -60,6 +62,7 @@ export const MemeToolbar: React.FC<MemeToolbarProps> = ({
   stickers,
   onAddSticker,
   onRemoveSticker,
+  onClearStickers,
   filter,
   onFilterChange,
   aspectRatio,
@@ -123,7 +126,7 @@ export const MemeToolbar: React.FC<MemeToolbarProps> = ({
           }`}
         >
           <Smile className="w-3.5 h-3.5" />
-          <span>Stickers &amp; FX</span>
+          <span>Emoji Palette</span>
         </button>
 
         <button
@@ -430,60 +433,52 @@ export const MemeToolbar: React.FC<MemeToolbarProps> = ({
       )}
       {/* End of TAB 1: TEXT & FONTS */}
 
-      {/* TAB 2: STICKERS & FILTERS */}
+      {/* TAB 2: EMOJI PALETTE & STICKERS */}
       {activeTab === 'stickers' && (
         <div className="space-y-4">
-          {/* 3. Meme Stickers / Badges */}
-          <div className="space-y-2">
-            <label className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
-                <Smile className="w-4 h-4 text-amber-400" />
-                Meme Stickers &amp; Emojis
-              </span>
-              {stickers.length > 0 && (
-                <span className="text-[10px] text-slate-500 font-semibold lowercase">
-                  {stickers.length} active
-                </span>
-              )}
-            </label>
-            <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
-              {MEME_STICKER_PRESETS.map((stk) => (
-                <button
-                  key={stk.type}
-                  onClick={() => onAddSticker(stk.type, stk.emoji, stk.label)}
-                  className="p-2 rounded-xl bg-slate-950 border border-slate-800 hover:border-amber-400/80 hover:bg-slate-800/80 text-center transition-all flex flex-col items-center gap-1 min-w-[56px] group"
-                >
-                  <span className="text-xl group-hover:scale-125 transition-transform">
-                    {stk.emoji}
-                  </span>
-                  <span className="text-[9px] text-slate-400 font-medium whitespace-nowrap">
-                    {stk.label}
-                  </span>
-                </button>
-              ))}
-            </div>
+          <EmojiPalette
+            onSelectEmoji={onAddSticker}
+            activeStickerCount={stickers.length}
+          />
 
-            {/* Active Stickers Pills with remove */}
-            {stickers.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 pt-1">
+          {/* Active Canvas Stickers List */}
+          {stickers.length > 0 && (
+            <div className="space-y-2 pt-1">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold text-slate-300 uppercase tracking-wider">
+                  Active Canvas Stickers ({stickers.length})
+                </span>
+                {onClearStickers && (
+                  <button
+                    type="button"
+                    onClick={onClearStickers}
+                    className="text-[11px] font-semibold text-slate-400 hover:text-red-400 transition-colors"
+                  >
+                    Clear All
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
                 {stickers.map((s) => (
                   <span
                     key={s.id}
-                    className="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-[11px] text-slate-300 flex items-center gap-1.5"
+                    className="px-2.5 py-1 rounded-xl bg-slate-950 border border-slate-800 text-[11px] text-slate-200 flex items-center gap-1.5"
                   >
                     <span>{s.emoji}</span>
                     <span>{s.label}</span>
                     <button
+                      type="button"
                       onClick={() => onRemoveSticker(s.id)}
-                      className="hover:text-red-400 text-slate-500"
+                      aria-label={`Remove ${s.label} sticker`}
+                      className="hover:text-red-400 text-slate-500 p-0.5 rounded transition-colors"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
                   </span>
                 ))}
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* 4. Canvas Filters & Aspect Ratio */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-800">

@@ -1,7 +1,7 @@
 {
   "name": "memeforge-ai-leo-video-studio",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.3.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -10,18 +10,19 @@
     "start": "tsx server.ts",
     "clean": "node -e \"const fs=require('fs');['dist','server.js'].forEach(p=>{try{fs.rmSync(p,{recursive:true,force:true})}catch(e){}})\"",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/utils/hardwareArchitect2026.test.ts src/utils/epoch2060Validator.test.ts src/utils/hologramSpatialEngine.test.ts src/utils/quantumEngine2060.test.ts src/utils/b2bEnterpriseEngine.test.ts src/utils/memeAudioEngine.test.ts src/data/memeStylePresets.test.ts src/utils/videoDurationUtils.test.ts src/utils/subscriptionUtils.test.ts src/utils/cinemaEngine.test.ts src/utils/youtubeUploadUtils.test.ts src/utils/leo8kEngine.test.ts src/utils/engineMigration2026.test.ts src/utils/dragDropUtils.test.ts src/utils/aiDanceEngine.test.ts tests/meme-logic.test.ts"
+    "test": "tsx --test src/utils/hardwareArchitect2026.test.ts src/utils/epoch2060Validator.test.ts src/utils/hologramSpatialEngine.test.ts src/utils/quantumEngine2060.test.ts src/utils/b2bEnterpriseEngine.test.ts src/utils/memeAudioEngine.test.ts src/data/memeEmojis.test.ts src/data/unifiedTimeline.test.ts src/data/tierCodex.test.ts src/utils/textToAnimationEngine.test.ts src/utils/studioHealth.test.ts src/utils/videoDurationUtils.test.ts src/utils/subscriptionUtils.test.ts src/utils/cinemaEngine.test.ts src/utils/youtubeUploadUtils.test.ts src/utils/leo8kEngine.test.ts src/utils/engineMigration2026.test.ts src/utils/dragDropUtils.test.ts src/utils/aiDanceEngine.test.ts tests/meme-logic.test.ts",
+    "validate": "npm run lint && npm run test && npm run build"
   },
   "dependencies": {
-    "@google/genai": "^2.32.0",
-    "@tailwindcss/vite": "^4.3.3",
-    "@vitejs/plugin-react": "^6.1.1",
-    "lucide-react": "^0.546.0",
+    "@google/genai": "^3.3.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^6.3.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "lucide-react": "^1.72.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
-    "vite": "^8.3.0",
-    "express": "^4.21.2",
-    "dotenv": "^17.2.3"
+    "vite": "^8.3.8"
   },
   "engines": {
     "node": ">=20.0.0"
@@ -31,9 +32,9 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.6.2",
-    "tailwindcss": "^4.3.3",
+    "tailwindcss": "^4.3.5",
     "tsx": "^4.21.0",
     "typescript": "^5.8.2",
-    "@types/express": "^4.17.21"
+    "@types/express": "^5.0.6"
   }
 }

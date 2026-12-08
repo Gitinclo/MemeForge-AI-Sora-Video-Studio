@@ -35,6 +35,7 @@ export const MemeCanvas: React.FC<MemeCanvasProps> = ({
   selectedLayerId,
   onSelectLayer,
   onUpdateLayerPosition,
+  onUpdateStickerPosition,
   onDropImageAsTemplate,
   canvasRefOut,
   isPlayingAudio = false,
@@ -44,6 +45,7 @@ export const MemeCanvas: React.FC<MemeCanvasProps> = ({
   const canvasRef = canvasRefOut || localCanvasRef;
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [imageObj, setImageObj] = useState<HTMLImageElement | null>(null);
+  const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null);
 
   // Drag-and-drop state for desktop file uploads
   const [isDraggingOver, setIsDraggingOver] = useState(false);
@@ -181,6 +183,14 @@ export const MemeCanvas: React.FC<MemeCanvasProps> = ({
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(sticker.emoji, 0, 0);
+
+        if (includeSelectionOutline && sticker.id === selectedStickerId) {
+          const boxRadius = fontSize * 0.65;
+          ctx.strokeStyle = '#a855f7';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 5]);
+          ctx.strokeRect(-boxRadius, -boxRadius, boxRadius * 2, boxRadius * 2);
+        }
         ctx.restore();
       });
 
@@ -290,7 +300,7 @@ export const MemeCanvas: React.FC<MemeCanvasProps> = ({
         ctx.restore();
       });
     },
-    [canvasRef, imageObj, textLayers, stickers, filter, aspectRatio, selectedLayerId, getCanvasDimensions]
+    [canvasRef, imageObj, textLayers, stickers, filter, aspectRatio, selectedLayerId, selectedStickerId, getCanvasDimensions]
   );
 
   useEffect(() => {
@@ -353,6 +363,7 @@ export const MemeCanvas: React.FC<MemeCanvasProps> = ({
     }
 
     if (hitId) {
+      setSelectedStickerId(null);
       onSelectLayer(hitId);
 
       // Window-level listeners prevent text jumping or losing drag when mouse moves fast
@@ -380,7 +391,56 @@ export const MemeCanvas: React.FC<MemeCanvasProps> = ({
 
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
+      return;
+    }
+
+    // Hit test stickers (topmost first) when no text layer was hit
+    let hitStickerId: string | null = null;
+    let stickerOffset = { x: 0, y: 0 };
+    if (onUpdateStickerPosition) {
+      for (let i = stickers.length - 1; i >= 0; i--) {
+        const sticker = stickers[i];
+        const posX = (sticker.x / 100) * canvas.width;
+        const posY = (sticker.y / 100) * canvas.height;
+        const hitRadius = 34 * (sticker.scale || 1);
+        if (Math.hypot(clickX - posX, clickY - posY) <= hitRadius) {
+          hitStickerId = sticker.id;
+          stickerOffset = { x: clickX - posX, y: clickY - posY };
+          break;
+        }
+      }
+    }
+
+    if (hitStickerId && onUpdateStickerPosition) {
+      onSelectLayer(null);
+      setSelectedStickerId(hitStickerId);
+
+      const onMoveSticker = (moveEv: PointerEvent) => {
+        if (!canvas) return;
+        const currentRect = canvas.getBoundingClientRect();
+        const curScaleX = canvas.width / currentRect.width;
+        const curScaleY = canvas.height / currentRect.height;
+        const curMouseX = (moveEv.clientX - currentRect.left) * curScaleX;
+        const curMouseY = (moveEv.clientY - currentRect.top) * curScaleY;
+
+        const newPixelX = curMouseX - stickerOffset.x;
+        const newPixelY = curMouseY - stickerOffset.y;
+
+        const newPercentX = Math.max(5, Math.min(95, (newPixelX / canvas.width) * 100));
+        const newPercentY = Math.max(5, Math.min(95, (newPixelY / canvas.height) * 100));
+
+        onUpdateStickerPosition(hitStickerId!, Math.round(newPercentX), Math.round(newPercentY));
+      };
+
+      const onUpSticker = () => {
+        window.removeEventListener('pointermove', onMoveSticker);
+        window.removeEventListener('pointerup', onUpSticker);
+      };
+
+      window.addEventListener('pointermove', onMoveSticker);
+      window.addEventListener('pointerup', onUpSticker);
     } else {
+      setSelectedStickerId(null);
       onSelectLayer(null);
     }
   };

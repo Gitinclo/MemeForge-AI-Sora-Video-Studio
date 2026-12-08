@@ -15,7 +15,7 @@ import {
   Layers,
   ArrowRight,
   ExternalLink,
-  Youtube,
+  SquarePlay as Youtube,
   Zap,
 } from 'lucide-react';
 import {

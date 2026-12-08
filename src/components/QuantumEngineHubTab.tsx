@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   QuantumEngineModel,
   QuantumVideoConfig,
 } from '../types/future2060';
+import { QuantumClipHandoffPayload } from '../types/cinemaEngine';
 import {
   QUANTUM_ENGINES_2060,
   calculateQuantumSpacetimeTokens,
@@ -24,7 +25,7 @@ import {
 
 interface QuantumEngineHubTabProps {
   initialPrompt?: string;
-  onSendToCinema?: (params: { title: string; prompt: string }) => void;
+  onSendToCinema?: (payload: QuantumClipHandoffPayload) => void;
 }
 
 export const QuantumEngineHubTab: React.FC<QuantumEngineHubTabProps> = ({
@@ -33,6 +34,10 @@ export const QuantumEngineHubTab: React.FC<QuantumEngineHubTabProps> = ({
 }) => {
   const [selectedEngine, setSelectedEngine] = useState<QuantumEngineModel>('q-dit-2060-ultra');
   const [prompt, setPrompt] = useState<string>(initialPrompt);
+
+  useEffect(() => {
+    setPrompt(initialPrompt);
+  }, [initialPrompt]);
   const [spatialResolution, setSpatialResolution] = useState<'4K-Spatial' | '8K-Master' | '16K-Omni'>('8K-Master');
   const [temporalResolution, setTemporalResolution] = useState<'sub-picosecond' | 'continuous-flow' | 'discrete-60fps'>('continuous-flow');
   const [odeSolver, setOdeSolver] = useState<'dormand-prince-5' | 'rk4' | 'euler'>('dormand-prince-5');
@@ -384,10 +389,32 @@ export const QuantumEngineHubTab: React.FC<QuantumEngineHubTabProps> = ({
 
               {onSendToCinema && (
                 <button
-                  onClick={() => onSendToCinema({ title: '2060 Quantum Scene', prompt })}
-                  className="mt-2 py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition-colors"
+                  type="button"
+                  onClick={() =>
+                    onSendToCinema({
+                      id: renderResult.jobId || `quantum_${Date.now()}`,
+                      name: `Quantum DiT: ${prompt.slice(0, 32)}...`,
+                      previewUrl:
+                        renderResult.previewUrl ||
+                        'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=1200&q=80',
+                      durationSeconds,
+                      spatialResolution,
+                      fps,
+                      odeSolver,
+                      audioStems: renderResult.audioStems || [
+                        'Sub-Bass Temporal Drone',
+                        'Holographic Arpeggiator',
+                      ],
+                      cameraChoreography,
+                      qubitLatticeCoherence:
+                        renderResult.telemetry?.qubitLatticeCoherence || 0.994,
+                      timestampEpochMs: Date.now(),
+                    })
+                  }
+                  className="mt-2 py-2.5 px-3.5 rounded-lg bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-700/80 text-xs font-semibold text-cyan-200 transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm"
                 >
-                  Send to Cinema VFX Editor
+                  <Film className="w-4 h-4 text-cyan-400 shrink-0" />
+                  <span>Drop Non-Destructive Clip into Cinema Timeline</span>
                 </button>
               )}
             </div>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   HardwareArchitectureId,
   ComputeClusterProfile,
@@ -36,6 +36,15 @@ export const HardwareArchitectureModal: React.FC<HardwareArchitectureModalProps>
   const [selectedArchId, setSelectedArchId] = useState<HardwareArchitectureId>('nvidia-gb200-nvl72');
   const [nodeCount, setNodeCount] = useState<number>(1);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const activeArch =
@@ -46,7 +55,12 @@ export const HardwareArchitectureModal: React.FC<HardwareArchitectureModalProps>
   const compliance = verifySoftwareArchitectureCompliance(SOFTWARE_ARCHITECTURE_2026_STANDARD);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md overflow-y-auto">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="06/11/2026 Hardware and Software Architecture Standard"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md overflow-y-auto"
+    >
       <div className="relative w-full max-w-5xl rounded-2xl border border-slate-800 bg-[#080C14] shadow-2xl text-slate-100 overflow-hidden my-auto">
         {/* Modal Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800/80 bg-slate-900/60">
@@ -70,8 +84,10 @@ export const HardwareArchitectureModal: React.FC<HardwareArchitectureModalProps>
           </div>
 
           <button
+            type="button"
+            aria-label="Close hardware architecture modal"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>

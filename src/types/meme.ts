@@ -36,7 +36,20 @@ export interface TextLayer {
 
 export interface MemeSticker {
   id: string;
-  type: 'deal_with_it' | 'laser_eyes' | 'stonks' | 'not_stonks' | 'hundred' | 'fire' | 'skull' | 'clown' | 'verified' | 'sparkle' | 'pepe_smile' | 'crying_laughing';
+  type:
+    | 'deal_with_it'
+    | 'laser_eyes'
+    | 'stonks'
+    | 'not_stonks'
+    | 'hundred'
+    | 'fire'
+    | 'skull'
+    | 'clown'
+    | 'verified'
+    | 'sparkle'
+    | 'pepe_smile'
+    | 'crying_laughing'
+    | 'custom_emoji';
   label: string;
   emoji: string;
   x: number; // 0-100%
