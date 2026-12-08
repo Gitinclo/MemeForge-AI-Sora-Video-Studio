@@ -1,0 +1,190 @@
+# ==============================================================================
+# Terrain3D Project Bundle & Documentation
+# Consolidated from repository files and asset manifests
+# ==============================================================================
+
+
+# ==============================================================================
+# SECTION 1: README.md
+# ==============================================================================
+
+![Terrain3D Logo](/doc/docs/images/terrain3d.jpg)
+
+# Terrain3D
+A high performance, editable terrain system for Godot 4.
+
+
+## Features
+* Written in C++ as a GDExtension addon, which works with official engine builds
+* Can be accessed by GDScript, C#, and any language Godot supports
+* Geometric Clipmap Mesh Terrain, as used in The Witcher 3. See System Architecture:
+  https://terrain3d.readthedocs.io/en/stable/docs/system_architecture.html
+* Terrains as small as 64x64m up to 65.5x65.5km (4295km^2) in variable sized regions
+* Up to 32 textures
+* Up to 10 levels of detail
+* Foliage instancing
+* Sculpting, holes, texture painting, texture detiling, painting colors and wetness
+* Imports heightmaps from HTerrain (https://github.com/Zylann/godot_heightmap_plugin/), 
+  WorldMachine, Unity, Unreal and any tool that can export a heightmap (raw/r16/exr/+). 
+  See importing data: https://terrain3d.readthedocs.io/en/stable/docs/import_export.html
+
+
+## Getting Started
+
+1. Read the Installation & Upgrades instructions:
+   https://terrain3d.readthedocs.io/en/stable/docs/installation.html
+
+2. For support, read Getting Help and join our Discord server:
+   - Getting Help: https://terrain3d.readthedocs.io/en/stable/docs/getting_help.html
+   - Discord: https://tokisan.com/discord
+
+3. Watch the tutorial videos:
+   https://terrain3d.readthedocs.io/en/stable/docs/tutorial_videos.html
+
+
+## Credit
+Developed for the Godot community by:
+
+- Cory Petkovsek, Tokisan Games
+  - Twitter: https://twitter.com/TokisanGames
+  - GitHub:  https://github.com/TokisanGames
+  - Web:     https://tokisan.com/
+  - Discord: https://tokisan.com/discord
+  - YouTube: https://www.youtube.com/@TokisanGames
+
+- Roope Palmroos, Outobugi Games
+  - Twitter: https://twitter.com/outobugi
+  - GitHub:  https://github.com/outobugi
+  - Web:     https://outobugi.com/
+  - YouTube: https://www.youtube.com/@outobugi
+
+And other contributors listed in AUTHORS.md:
+https://terrain3d.readthedocs.io/en/stable/docs/authors.html
+
+
+## Contributing
+
+Please see CONTRIBUTING.md if you would like to help make Terrain3D the best terrain system for Godot:
+https://github.com/TokisanGames/Terrain3D/blob/main/CONTRIBUTING.md
+
+
+## License
+
+This addon has been released under the MIT License.
+
+
+# ==============================================================================
+# SECTION 2: LICENSE.txt
+# ==============================================================================
+
+MIT License
+
+Copyright (c) 2025 Cory Petkovsek, Roope Palmroos, and Contributors.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+# ==============================================================================
+# SECTION 3: asset_licenses.txt
+# ==============================================================================
+
+All ambientCG assets are provided under the
+Creative Commons CC0 1.0 Universal License.
+https://docs.ambientcg.com/license/
+
+Grass:
+https://ambientcg.com/view?id=Ground037
+
+Rock:
+https://ambientcg.com/view?id=Rock030
+
+Cliff:
+https://ambientcg.com/view?id=Rock023
+
+
+# ==============================================================================
+# SECTION 4: channel_packer_import_template.txt
+# ==============================================================================
+
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="$SOURCE_FILE"
+
+[params]
+
+compress/mode=2
+compress/high_quality=$HIGH_QUALITY
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=2
+compress/channel_pack=0
+mipmaps/generate=$GENERATE_MIPMAPS
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1
+
+
+# ==============================================================================
+# SECTION 5: INCLUDED ASSET INVENTORY & ICON MAP
+# ==============================================================================
+
+### Textures (ambientCG CC0)
+1. `Ground037` (Grass/Moss)
+   - Color / Albedo Map
+   - Normal Map
+2. `Rock023` / `Rock030` (Cliff/Rock Face)
+   - Color / Albedo Map
+   - Normal Map
+
+### Terrain3D Editor Tool Icons
+- Region Tools:
+  - `+` (Add Region)
+  - `-` (Remove Region)
+- Sculpting Brushes:
+  - Raise (Arrow Up)
+  - Lower (Arrow Down)
+  - Flatten (Plateau/Level)
+  - Smooth (Blur/Curve)
+  - Slope (Ramp)
+  - Expand / Mound (Mountain contour)
+- Painting Tools:
+  - Texture Paint (Texture layers icon)
+  - Color / Tint Paint (Water droplet / Tint icon)
+  - Wetness / Roughness Paint (Water droplet gradient icon)
+  - Detiling (Diamond / Cross-stitch icon)
+- Details & Utilities:
+  - Foliage / MultiMesh Painter (Plant / Hand icon)
+  - Hole Cutter (Cutout / Starburst icon)
+  - Status / Confirmation (Green Checkmark)

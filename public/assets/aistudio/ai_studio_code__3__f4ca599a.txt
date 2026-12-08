@@ -1,0 +1,50 @@
+// PlanetRenderer.ts — Three.js 0.187.0 + TypeScript 7.0.2
+import * as THREE from "three";
+import {
+  CUBE_FACES,
+  PLANET_RADIUS_METERS,
+  CHUNK_GRID_SIZE,
+  buildPlanetChunk,
+  shouldSplitNode,
+  getRenderPositionRTE,
+  faceUVToUnitSphere,
+  type CubeFaceBasis,
+  type Vec3d,
+} from "./planet-core";
+import { sampleEarthPlanet } from "./earth-generator";
+
+interface ActiveChunk {
+  key: string;
+  chunkOrigin64: Vec3d;
+  mesh: THREE.Mesh;
+}
+
+const ATMOSPHERE_VERT = /* glsl */ `
+  varying vec3 vRadialNormal;
+  varying vec3 vCamRelPos;
+  void main() {
+    vRadialNormal = normalize(position);
+    vec4 mvPos = modelMatrix * vec4(position, 1.0);
+    vCamRelPos = mvPos.xyz;
+    gl_Position = projectionMatrix * viewMatrix * mvPos;
+  }
+`;
+
+const ATMOSPHERE_FRAG = /* glsl */ `
+  uniform vec3 uSunDir;
+  varying vec3 vRadialNormal;
+  varying vec3 vCamRelPos;
+
+  void main() {
+    vec3 n = normalize(vRadialNormal);
+    vec3 viewDir = normalize(-vCamRelPos); // camera sits at GPU (0,0,0)
+
+    // BackSide shell: -dot(n, viewDir) is 0 at outer space edge and peaks at planet limb
+    float limb = clamp(-dot(n, viewDir), 0.0, 1.0);
+    float glow = pow(limb, 3.2) * 1.45;
+
+    float sunDot = dot(n, normalize(uSunDir));
+    float dayMask = smoothstep(-0.25, 0.35, sunDot);
+    float sunsetBand = exp(-pow((sunDot + 0.02) * 6.0, 2.0));
+
+    vec3 rayleighBlue = vec3(0.

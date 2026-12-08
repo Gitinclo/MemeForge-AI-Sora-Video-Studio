@@ -1,0 +1,45 @@
+// server.js — Lightweight Online MMORPG Sync Server for ShadowVoxel
+const WebSocket = require('ws');
+const wss = new WebSocket.Server({ port: 8080 });
+
+let nextId = 1;
+const players = new Map();
+
+wss.on('connection', (ws) => {
+  const id = String(nextId++);
+  players.set(id, { id, name: `Hero${id}`, cls: 'knight', x: 0, y: 2, z: 6, rotY: Math.PI });
+  ws.send(JSON.stringify({ type: 'welcome', id }));
+
+  ws.on('message', (raw) => {
+    try {
+      const msg = JSON.parse(raw);
+      const p = players.get(id);
+      if (!p) return;
+
+      if (msg.type === 'join') {
+        p.name = String(msg.name || p.name).slice(0, 16);
+        p.cls = msg.cls || 'knight';
+      } else if (msg.type === 'move') {
+        p.x = msg.x; p.y = msg.y; p.z = msg.z; p.rotY = msg.rotY;
+      } else if (msg.type === 'chat' || msg.type === 'meme') {
+        const out = JSON.stringify(msg);
+        wss.clients.forEach((client) => {
+          if (client !== ws && client.readyState === WebSocket.OPEN) client.send(out);
+        });
+      }
+    } catch (_) {}
+  });
+
+  ws.on('close', () => players.delete(id));
+});
+
+// Broadcast world positions at 20Hz
+setInterval(() => {
+  if (wss.clients.size === 0) return;
+  const payload = JSON.stringify({ type: 'state', players: Array.from(players.values()) });
+  wss.clients.forEach((client) => {
+    if (client.readyState === WebSocket.OPEN) client.send(payload);
+  });
+}, 50);
+
+console.log('ShadowVoxel MMORPG Server running on ws://localhost:8080');

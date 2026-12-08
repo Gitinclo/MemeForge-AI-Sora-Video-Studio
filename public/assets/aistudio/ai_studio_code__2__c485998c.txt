@@ -1,0 +1,172 @@
+// planet-core.ts — Double-precision Spherified Cube + Quadtree LOD + RTE Chunk Builder
+
+export interface Vec3d {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface CubeFaceBasis {
+  id: number;
+  normal: Vec3d;
+  axisU: Vec3d; // axisU × axisV === normal (outward CCW winding)
+  axisV: Vec3d;
+}
+
+/** 1,000,000 km diameter => 500,000 km radius (5e8 meters).
+ *  Change to 1_000_000_000 if you want 1,000,000 km RADIUS. */
+export const PLANET_RADIUS_METERS = 500_000_000;
+export const CHUNK_GRID_SIZE = 32; // 32×32 quads = 33×33 vertices per chunk
+export const MAX_LOD_DEPTH = 24;   // ~1.46 m vertex spacing at surface
+
+export const CUBE_FACES: readonly CubeFaceBasis[] = [
+  { id: 0, normal: { x:  1, y:  0, z:  0 }, axisU: { x:  0, y: 0, z: -1 }, axisV: { x: 0, y: 1, z:  0 } }, // +X
+  { id: 1, normal: { x: -1, y:  0, z:  0 }, axisU: { x:  0, y: 0, z:  1 }, axisV: { x: 0, y: 1, z:  0 } }, // -X
+  { id: 2, normal: { x:  0, y:  1, z:  0 }, axisU: { x:  1, y: 0, z:  0 }, axisV: { x: 0, y: 0, z: -1 } }, // +Y
+  { id: 3, normal: { x:  0, y: -1, z:  0 }, axisU: { x:  1, y: 0, z:  0 }, axisV: { x: 0, y: 0, z:  1 } }, // -Y
+  { id: 4, normal: { x:  0, y:  0, z:  1 }, axisU: { x:  1, y: 0, z:  0 }, axisV: { x: 0, y: 1, z:  0 } }, // +Z
+  { id: 5, normal: { x:  0, y:  0, z: -1 }, axisU: { x: -1, y: 0, z:  0 }, axisV: { x: 0, y: 1, z:  0 } }, // -Z
+];
+
+/** Low-distortion mapping from unit cube [-1, 1]^3 to unit sphere */
+export function cubeToUnitSphere(x: number, y: number, z: number): Vec3d {
+  const x2 = x * x;
+  const y2 = y * y;
+  const z2 = z * z;
+  return {
+    x: x * Math.sqrt(Math.max(0, 1 - y2 * 0.5 - z2 * 0.5 + (y2 * z2) / 3)),
+    y: y * Math.sqrt(Math.max(0, 1 - z2 * 0.5 - x2 * 0.5 + (z2 * x2) / 3)),
+    z: z * Math.sqrt(Math.max(0, 1 - x2 * 0.5 - y2 * 0.5 + (x2 * y2) / 3)),
+  };
+}
+
+export function faceUVToUnitSphere(face: CubeFaceBasis, u: number, v: number): Vec3d {
+  const cx = face.normal.x + face.axisU.x * u + face.axisV.x * v;
+  const cy = face.normal.y + face.axisU.y * u + face.axisV.y * v;
+  const cz = face.normal.z + face.axisU.z * u + face.axisV.z * v;
+  return cubeToUnitSphere(cx, cy, cz);
+}
+
+export interface ChunkMeshData {
+  /** Exact float64 world anchor — subtract cameraWorldPos64 each frame! */
+  chunkOrigin64: Vec3d;
+  /** GPU-ready local vertex positions (float32, relative to chunkOrigin64) */
+  positions: Float32Array;
+  /** Outward unit normals (spherical approximation; replace with finite-diff for steep cliffs) */
+  normals: Float32Array;
+  /** Triangle indices (shared across all chunks of same CHUNK_GRID_SIZE) */
+  indices: Uint16Array;
+}
+
+/**
+ * Generates a single quadtree patch in double precision, then outputs
+ * jitter-free float32 vertices relative to the chunk's own origin.
+ */
+export function buildPlanetChunk(
+  face: CubeFaceBasis,
+  uMin: number, // range [-1, 1]
+  vMin: number, // range [-1, 1]
+  size: number, // 2 / 2^depth
+  sampleElevationMeters: (dir: Vec3d) => number,
+  radiusMeters = PLANET_RADIUS_METERS,
+  gridSize = CHUNK_GRID_SIZE,
+): ChunkMeshData {
+  const stride = gridSize + 1;
+  const vertexCount = stride * stride;
+  const positions = new Float32Array(vertexCount * 3);
+  const normals = new Float32Array(vertexCount * 3);
+
+  // 1. Anchor chunk origin at its exact float64 center on the sphere
+  const centerDir = faceUVToUnitSphere(face, uMin + size * 0.5, vMin + size * 0.5);
+  const centerR = radiusMeters + sampleElevationMeters(centerDir);
+  const chunkOrigin64: Vec3d = {
+    x: centerDir.x * centerR,
+    y: centerDir.y * centerR,
+    z: centerDir.z * centerR,
+  };
+
+  // 2. Populate vertices relative to chunkOrigin64 before casting to float32
+  let ptr = 0;
+  for (let row = 0; row <= gridSize; row++) {
+    const v = vMin + (row / gridSize) * size;
+    for (let col = 0; col <= gridSize; col++) {
+      const u = uMin + (col / gridSize) * size;
+      const dir = faceUVToUnitSphere(face, u, v);
+      const r = radiusMeters + sampleElevationMeters(dir);
+
+      const wx = dir.x * r;
+      const wy = dir.y * r;
+      const wz = dir.z * r;
+
+      positions[ptr]     = wx - chunkOrigin64.x;
+      positions[ptr + 1] = wy - chunkOrigin64.y;
+      positions[ptr + 2] = wz - chunkOrigin64.z;
+
+      normals[ptr]     = dir.x;
+      normals[ptr + 1] = dir.y;
+      normals[ptr + 2] = dir.z;
+      ptr += 3;
+    }
+  }
+
+  // 3. Build outward-facing CCW index buffer
+  const indices = new Uint16Array(gridSize * gridSize * 6);
+  let iPtr = 0;
+  for (let row = 0; row < gridSize; row++) {
+    for (let col = 0; col < gridSize; col++) {
+      const a = row * stride + col;
+      const b = a + 1;
+      const c = a + stride;
+      const d = c + 1;
+      indices[iPtr++] = a; indices[iPtr++] = b; indices[iPtr++] = d;
+      indices[iPtr++] = a; indices[iPtr++] = d; indices[iPtr++] = c;
+    }
+  }
+
+  return { chunkOrigin64, positions, normals, indices };
+}
+
+/**
+ * Quadtree split predicate (evaluate in float64 every frame / camera move).
+ * Splits a node whenever the camera is closer than ~2.2× the node's chord width.
+ */
+export function shouldSplitNode(
+  face: CubeFaceBasis,
+  uMin: number,
+  vMin: number,
+  size: number,
+  depth: number,
+  cameraWorldPos64: Vec3d,
+  radiusMeters = PLANET_RADIUS_METERS,
+  splitFactor = 2.2,
+): boolean {
+  if (depth >= MAX_LOD_DEPTH) return false;
+
+  const centerDir = faceUVToUnitSphere(face, uMin + size * 0.5, vMin + size * 0.5);
+  const cx = centerDir.x * radiusMeters;
+  const cy = centerDir.y * radiusMeters;
+  const cz = centerDir.z * radiusMeters;
+
+  const dx = cameraWorldPos64.x - cx;
+  const dy = cameraWorldPos64.y - cy;
+  const dz = cameraWorldPos64.z - cz;
+  const distToCamera = Math.hypot(dx, dy, dz);
+
+  // Approximate arc width of this quadtree node on the sphere
+  const nodeArcMeters = (Math.PI * 0.5 * radiusMeters) * (size * 0.5);
+  return distToCamera < nodeArcMeters * splitFactor;
+}
+
+/**
+ * Call once per frame for every visible chunk mesh:
+ *   const p = getRenderPositionRTE(chunk.chunkOrigin64, cameraWorldPos64);
+ *   mesh.position.set(p.x, p.y, p.z);
+ *   camera.position.set(0, 0, 0); // camera stays at GPU origin!
+ */
+export function getRenderPositionRTE(chunkOrigin64: Vec3d, cameraWorldPos64: Vec3d): Vec3d {
+  return {
+    x: chunkOrigin64.x - cameraWorldPos64.x,
+    y: chunkOrigin64.y - cameraWorldPos64.y,
+    z: chunkOrigin64.z - cameraWorldPos64.z,
+  };
+}
