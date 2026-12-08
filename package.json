@@ -22,7 +22,7 @@
     "lucide-react": "^1.72.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
-    "vite": "^8.3.8"
+    "vite": "^8.4.1"
   },
   "engines": {
     "node": ">=20.0.0"
