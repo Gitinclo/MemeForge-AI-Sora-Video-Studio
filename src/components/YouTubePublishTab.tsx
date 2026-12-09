@@ -26,6 +26,7 @@ import {
   Smartphone,
   ChevronRight,
   TrendingUp,
+  Cloud,
 } from 'lucide-react';
 import {
   YouTubeMetadata,
@@ -40,6 +41,7 @@ import {
   getKotlinDependenciesCode,
   getAndroidManifestCode,
 } from '../utils/youtubeUploadUtils';
+import { useFirebase } from '../contexts/FirebaseContext';
 
 interface YouTubePublishTabProps {
   currentMemeCanvasSnapshot?: string;
@@ -89,12 +91,35 @@ export const YouTubePublishTab: React.FC<YouTubePublishTabProps> = ({
   const [uploadedVideoUrl, setUploadedVideoUrl] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
-  // Google OAuth State
-  const [userEmail, setUserEmail] = useState<string>('lijogeorge1133@gmail.com');
-  const [isGoogleConnected, setIsGoogleConnected] = useState<boolean>(true);
+  // Connected account via Firebase Auth (no hardcoded personal PII)
+  const { user, signInWithGoogle, saveYouTubeDraftToCloud } = useFirebase();
+  const userEmail = user?.email || '';
+  const isGoogleConnected = Boolean(user);
+  const [draftSavedNotice, setDraftSavedNotice] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCodeSection, setCopiedCodeSection] = useState<string | null>(null);
   const [activeCodeTab, setActiveCodeTab] = useState<'worker' | 'argon' | 'gradle' | 'manifest'>('worker');
+
+  const handleSaveCloudDraft = async () => {
+    setUploadError(null);
+    try {
+      if (!user) {
+        await signInWithGoogle();
+        return;
+      }
+      await saveYouTubeDraftToCloud({
+        title: metadata.title,
+        description: metadata.description,
+        tags: metadata.tags,
+        categoryId: metadata.categoryId,
+        privacyStatus: metadata.privacyStatus,
+      });
+      setDraftSavedNotice(true);
+      setTimeout(() => setDraftSavedNotice(false), 2500);
+    } catch {
+      setUploadError('Could not sync draft to cloud right now. Please try again.');
+    }
+  };
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -146,11 +171,11 @@ export const YouTubePublishTab: React.FC<YouTubePublishTabProps> = ({
     }));
   };
 
-  // Trigger Gemini 4 Argon Video / Frame Analysis
+  // Trigger Gemini 4 Hydrogen Video / Frame Analysis
   const handleGenerateViralMetadata = async () => {
     setIsGeneratingMetadata(true);
     setUploadError(null);
-    setArgonStep('Initializing Gemini 4 Argon multi-modal model...');
+    setArgonStep('Initializing Gemini 4 Hydrogen multimodal analysis...');
 
     try {
       const stepTimer1 = setTimeout(() => {
@@ -214,7 +239,7 @@ export const YouTubePublishTab: React.FC<YouTubePublishTabProps> = ({
         }));
       }
     } catch (err: any) {
-      console.error('Gemini 4 Argon error:', err);
+      console.error('Gemini 4 Hydrogen error:', err);
       const fallback = generateLocalFallbackMetadata({
         title: currentMemeTitle || 'Viral AI Masterpiece',
       });
@@ -314,7 +339,7 @@ export const YouTubePublishTab: React.FC<YouTubePublishTabProps> = ({
               </h1>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
-              Gemini 4 Argon Long-Context Metadata Analysis • Resumable Chunked Upload • Android WorkManager
+              Gemini 4 Hydrogen Metadata Analysis • Cloud Draft Sync • Resumable Chunked Upload • Android WorkManager
             </p>
           </div>
         </div>
@@ -459,56 +484,73 @@ export const YouTubePublishTab: React.FC<YouTubePublishTabProps> = ({
               )}
             </div>
 
-            {/* Google OAuth & YouTube Channel Card */}
+            {/* Google OAuth & Cloud Account Card */}
             <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
                   <Shield className="w-3.5 h-3.5 text-emerald-400" />
-                  Google OAuth Authorization
+                  Google Account &amp; Cloud Sync
                 </span>
-                <span className="flex items-center gap-1.5 text-xs font-bold text-emerald-400">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                  Connected
-                </span>
+                {isGoogleConnected ? (
+                  <span className="flex items-center gap-1.5 text-xs font-bold text-emerald-400">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    Signed In
+                  </span>
+                ) : (
+                  <span className="text-xs font-semibold text-slate-400">
+                    Not Connected
+                  </span>
+                )}
               </div>
 
-              <div className="bg-slate-950/70 border border-slate-800/80 rounded-xl p-3 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-red-600/20 border border-red-500/30 flex items-center justify-center text-red-400 font-bold text-sm">
-                    {userEmail.charAt(0).toUpperCase()}
-                  </div>
-                  <div>
-                    <div className="text-xs font-bold text-white flex items-center gap-1">
-                      {userEmail}
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+              {isGoogleConnected ? (
+                <div className="bg-slate-950/70 border border-slate-800/80 rounded-xl p-3 flex items-center justify-between">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-full bg-red-600/20 border border-red-500/30 flex items-center justify-center text-red-400 font-bold text-sm shrink-0">
+                      {(userEmail || user?.displayName || 'U').charAt(0).toUpperCase()}
                     </div>
-                    <div className="text-[10px] font-mono text-slate-400">
-                      Scope: https://www.googleapis.com/auth/youtube.upload
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-white flex items-center gap-1 truncate">
+                        <span className="truncate">{userEmail || user?.displayName || 'Google Creator'}</span>
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      </div>
+                      <div className="text-[10px] font-mono text-slate-400 truncate">
+                        Firestore Draft Sync Ready • YouTube Data API v3
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void signInWithGoogle()}
+                  className="w-full py-2.5 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-white flex items-center justify-center gap-2 transition-colors"
+                >
+                  <Cloud className="w-4 h-4 text-cyan-400" />
+                  Sign in with Google to Sync Drafts
+                </button>
+              )}
 
               <p className="text-[11px] text-slate-500 leading-relaxed">
-                Authorized via Google Identity Services. Uploaded videos will appear in your YouTube Studio account under the specified privacy level.
+                Sign in with Google to save YouTube metadata drafts privately to your Firestore workspace and resume publishing across devices.
               </p>
             </div>
           </div>
 
-          {/* Right Column: Gemini 4 Argon Viral Metadata & Publish Controls (7 cols) */}
+          {/* Right Column: Gemini 4 Hydrogen Viral Metadata & Publish Controls (7 cols) */}
           <div className="lg:col-span-7 space-y-5">
-            {/* Gemini 4 Argon Analysis Banner */}
+            {/* Gemini 4 Hydrogen Analysis Banner */}
             <div className="bg-gradient-to-r from-red-950/40 via-amber-950/30 to-purple-950/40 border border-red-500/30 rounded-2xl p-5 space-y-4 shadow-xl">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
                     <Zap className="w-4 h-4 text-amber-400" />
                     <h2 className="text-sm font-bold text-white tracking-wide">
-                      Gemini 4 Argon Long-Context Video Analyzer
+                      Gemini 4 Hydrogen Video Metadata Analyzer
                     </h2>
                   </div>
                   <p className="text-xs text-slate-300 mt-0.5">
-                    Analyzes keyframes & pacing to craft a viral title, description, and 5 search tags.
+                    Analyzes keyframes &amp; pacing to craft a viral title, description, and 5 search tags.
                   </p>
                 </div>
 
@@ -519,7 +561,7 @@ export const YouTubePublishTab: React.FC<YouTubePublishTabProps> = ({
                   className="px-4 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 shadow-lg shadow-amber-500/20 flex items-center gap-2 transition-all disabled:opacity-50 shrink-0"
                 >
                   <Sparkles className={`w-4 h-4 ${isGeneratingMetadata ? 'animate-spin' : ''}`} />
-                  {isGeneratingMetadata ? 'Analyzing with Argon...' : '⚡ Generate Viral Metadata'}
+                  {isGeneratingMetadata ? 'Analyzing with Hydrogen...' : 'Generate Viral Metadata'}
                 </button>
               </div>
 
@@ -527,7 +569,7 @@ export const YouTubePublishTab: React.FC<YouTubePublishTabProps> = ({
                 <div className="p-3 bg-slate-950/80 rounded-xl border border-amber-500/30 space-y-2">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-semibold text-amber-300 animate-pulse">{argonStep}</span>
-                    <span className="text-[10px] text-slate-500 font-mono">gemini-4-argon</span>
+                    <span className="text-[10px] text-slate-500 font-mono">gemini-4-hydrogen</span>
                   </div>
                   <div className="h-1.5 w-full bg-slate-900 rounded-full overflow-hidden">
                     <div className="h-full bg-gradient-to-r from-amber-500 via-red-500 to-purple-500 animate-[pulse_1.5s_infinite]"></div>
@@ -782,16 +824,36 @@ export const YouTubePublishTab: React.FC<YouTubePublishTabProps> = ({
                 </div>
               )}
 
-              {/* Publish Action Button */}
-              <button
-                type="button"
-                onClick={handlePublishToYouTube}
-                disabled={isUploading || isGeneratingMetadata}
-                className="w-full py-3.5 rounded-xl font-black text-sm bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-600 text-white shadow-xl shadow-red-600/30 flex items-center justify-center gap-2.5 transition-all disabled:opacity-50 active:scale-[0.99]"
-              >
-                <Youtube className="w-5 h-5" />
-                {isUploading ? 'Uploading to YouTube...' : 'Publish Video to YouTube'}
-              </button>
+              {/* Save Draft & Publish Action Buttons */}
+              <div className="flex flex-col sm:flex-row gap-3">
+                <button
+                  type="button"
+                  onClick={() => void handleSaveCloudDraft()}
+                  disabled={isUploading || isGeneratingMetadata}
+                  className="sm:w-auto px-5 py-3.5 rounded-xl font-bold text-xs bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                >
+                  {draftSavedNotice ? (
+                    <>
+                      <Check className="w-4 h-4 text-emerald-400" />
+                      <span className="text-emerald-300">Draft Synced</span>
+                    </>
+                  ) : (
+                    <>
+                      <Cloud className="w-4 h-4 text-cyan-400" />
+                      <span>{isGoogleConnected ? 'Save Draft to Cloud' : 'Sign In & Save Draft'}</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePublishToYouTube}
+                  disabled={isUploading || isGeneratingMetadata}
+                  className="flex-1 py-3.5 rounded-xl font-black text-sm bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-600 text-white shadow-xl shadow-red-600/30 flex items-center justify-center gap-2.5 transition-all disabled:opacity-50 active:scale-[0.99]"
+                >
+                  <Youtube className="w-5 h-5" />
+                  {isUploading ? 'Uploading to YouTube...' : 'Publish Video to YouTube'}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -802,7 +864,7 @@ export const YouTubePublishTab: React.FC<YouTubePublishTabProps> = ({
             <div>
               <h2 className="text-lg font-black text-white flex items-center gap-2">
                 <Smartphone className="w-5 h-5 text-amber-400" />
-                Android Studio WorkManager & Gemini 4 Argon Architecture
+                Android Studio WorkManager &amp; Gemini 4 Hydrogen Architecture
               </h2>
               <p className="text-xs text-slate-400 mt-1 max-w-2xl leading-relaxed">
                 Native Android implementation that runs resumable YouTube uploads inside an Android Jetpack{' '}
@@ -932,11 +994,11 @@ export const YouTubePublishTab: React.FC<YouTubePublishTabProps> = ({
             <div className="p-4 bg-slate-950/60 border border-slate-800 rounded-xl space-y-2">
               <h3 className="text-xs font-bold text-purple-400 uppercase tracking-wider flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5" />
-                Gemini 4 Argon Long Context
+                Gemini 4 Hydrogen Multimodal Context
               </h3>
               <p className="text-xs text-slate-400 leading-relaxed">
-                Utilizes Gemini 4 Argon&apos;s massive multimodal context window to ingest entire video streams or high-res
-                keyframes, formulating high-CTR titles, structured chapters, and 5 algorithmically tailored tags.
+                Utilizes Gemini 4 Hydrogen&apos;s multimodal context window to inspect frames and metadata,
+                formulating high-CTR titles, structured chapters, and 5 algorithmically tailored tags.
               </p>
             </div>
           </div>

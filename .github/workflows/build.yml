@@ -39,6 +39,9 @@ jobs:
       - name: Lint and typecheck
         run: npm run lint
 
+      - name: Lint Firestore security rules
+        run: npm run lint:rules
+
       - name: Run unit tests
         run: npm test
 

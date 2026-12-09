@@ -1,7 +1,7 @@
 {
   "name": "memeforge-ai-leo-video-studio",
   "private": true,
-  "version": "2.3.0",
+  "version": "2.4.0",
   "type": "module",
   "homepage": "https://github.com/Gitinclo/MemeForge-AI-Sora-Video-Studio#readme",
   "bugs": {
@@ -18,19 +18,24 @@
     "start": "tsx server.ts",
     "clean": "node -e \"const fs=require('fs');['dist','server.js'].forEach(p=>{try{fs.rmSync(p,{recursive:true,force:true})}catch(e){}})\"",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/utils/hardwareArchitect2026.test.ts src/utils/epoch2060Validator.test.ts src/utils/hologramSpatialEngine.test.ts src/utils/quantumEngine2060.test.ts src/utils/b2bEnterpriseEngine.test.ts src/utils/memeAudioEngine.test.ts src/data/memeEmojis.test.ts src/data/unifiedTimeline.test.ts src/data/tierCodex.test.ts src/utils/textToAnimationEngine.test.ts src/utils/studioHealth.test.ts src/utils/videoDurationUtils.test.ts src/utils/subscriptionUtils.test.ts src/utils/cinemaEngine.test.ts src/utils/youtubeUploadUtils.test.ts src/utils/leo8kEngine.test.ts src/utils/engineMigration2026.test.ts src/utils/dragDropUtils.test.ts src/utils/aiDanceEngine.test.ts tests/meme-logic.test.ts",
-    "validate": "npm run lint && npm run test && npm run build"
+    "lint:rules": "eslint firestore.rules",
+    "test": "tsx --test src/utils/hardwareArchitect2026.test.ts src/utils/epoch2060Validator.test.ts src/utils/hologramSpatialEngine.test.ts src/utils/quantumEngine2060.test.ts src/utils/b2bEnterpriseEngine.test.ts src/utils/memeAudioEngine.test.ts src/data/memeEmojis.test.ts src/data/unifiedTimeline.test.ts src/data/tierCodex.test.ts src/utils/textToAnimationEngine.test.ts src/utils/studioHealth.test.ts src/utils/videoDurationUtils.test.ts src/utils/subscriptionUtils.test.ts src/utils/cinemaEngine.test.ts src/utils/youtubeUploadUtils.test.ts src/utils/leo8kEngine.test.ts src/utils/engineMigration2026.test.ts src/utils/dragDropUtils.test.ts src/utils/aiDanceEngine.test.ts tests/meme-logic.test.ts tests/firestore-rules-spec.test.ts",
+    "validate": "npm run lint && npm run lint:rules && npm run test && npm run build"
   },
   "dependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
     "@google/genai": "^3.3.0",
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-react": "^6.3.0",
     "dotenv": "^18.0.10",
+    "eslint": "^10.16.0",
     "express": "^5.3.0",
+    "firebase": "^13.4.0",
     "lucide-react": "^1.72.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
-    "vite": "^8.3.8"
+    "vite": "^8.3.8",
+    "vite-plugin-pwa": "^2.0.0"
   },
   "engines": {
     "node": ">=20.0.0"

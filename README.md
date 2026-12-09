@@ -1,81 +1,59 @@
-# MemeForge 2060 — Quantum, Animation & Spatial Video Studio
+# MemeForge AI & LEO Video Studio (v2.4.0)
 
-> **Next-generation multimedia production workstation unifying Text-to-Animation Video Synthesis (`Gemini 4 Hydrogen`), Quantum-Temporal DiT video diffusion, Holographic 3D Spatial Canvas composition, 32K/1000 FPS Cinema VFX mastering, Unified Crossover Chronicles & 100-Species Cosmic Codex, multimodal AI Meme authoring, India UPI & Enterprise B2B licensing, and offline Android APK/AAB packaging — engineered with 64-bit IEEE 754 Epoch resilience through 2060 and beyond.**
+> **Full-stack AI creative production workstation unifying Meme 2D Studio with Gemini AI Voiceover TTS (`gemini-3.8-flash-lite-tts`), Text-to-Animation Video Synthesis (`gemini-4-hydrogen`), Quantum-Temporal DiT video diffusion, Holographic 3D Spatial Canvas, 32K/1000 FPS Cinema VFX mastering, Unified Crossover Chronicles & 100-Species Cosmic Codex, Firebase Auth & Firestore Cloud Sync with Delete My Data privacy controls, offline-capable PWA (`vite-plugin-pwa`), and hardened Android APK/AAB packaging.**
 
-[![Version](https://img.shields.io/badge/Release-v2.3.0-06b6d4?style=for-the-badge)](package.json)
-[![Gemini 4](https://img.shields.io/badge/Gemini%20SDK-4%20Hydrogen%20%7C%204%20Argon%20%7C%203.8%20Flash-7c3aed?style=for-the-badge&logo=google)](https://ai.google.dev/)
-[![Stack](https://img.shields.io/badge/Stack-React%2019%20%7C%20Vite%208%20%7C%20Express%205-22d3ee?style=for-the-badge)](package.json)
-[![Tests](https://img.shields.io/badge/Tests-102%20Passing%20(20%20Suites)-10b981?style=for-the-badge)](#3-run-automated-tests--validation)
-[![Cinema VFX 32K](https://img.shields.io/badge/Cinema%20VFX-32K%20%7C%201000%20FPS%20%7C%20192%20kHz-6366f1?style=for-the-badge)](#-workstation-overview)
-[![Android APK & AAB](https://img.shields.io/badge/Android-Offline%20APK%20%26%20AAB-f59e0b?style=for-the-badge&logo=android)](#-android-build-instructions)
-[![06/11/2026 Architecture](https://img.shields.io/badge/Hardware-06%2F11%2F2026%20ARCHITECT-06b6d4?style=for-the-badge)](#3-%EF%B8%8F-06112026-hardware-architect--software-standard-20261106-stable)
+[![Version](https://img.shields.io/badge/Release-v2.4.0-06b6d4?style=for-the-badge)](package.json)
+[![Gemini SDK](https://img.shields.io/badge/Gemini%20SDK-4%20Hydrogen%20%7C%203.1%20Flash%20Lite%20%7C%203.8%20TTS-7c3aed?style=for-the-badge&logo=google)](https://ai.google.dev/)
+[![Stack](https://img.shields.io/badge/Stack-React%2019%20%7C%20Vite%208%20%7C%20Express%205%20%7C%20Firebase%2013-22d3ee?style=for-the-badge)](package.json)
+[![Tests](https://img.shields.io/badge/Tests-106%20Passing%20(21%20Files)-10b981?style=for-the-badge)](#3-run-automated-tests--validation)
+[![PWA & Android](https://img.shields.io/badge/PWA%20%26%20Android-Offline%20Ready%20%7C%20Hardened-f59e0b?style=for-the-badge&logo=android)](#-android-build-instructions)
 
 ---
 
-## 🌟 Workstation Overview
+## Workstation Overview
 
-**MemeForge 2060 (v2.3.0)** organizes **13 specialized creative & engineering workspaces** into three streamlined workflow modes (`SYNTHESIZE`, `COMPOSITE`, and `COMPUTE`), plus an interactive **`06/11/2026 ARCHITECT`** hardware cluster inspector:
+**MemeForge AI & LEO Video Studio (`v2.4.0`)** organizes all **13 studio workspaces** in a collapsible navigation sidebar (`StudioSidebar.tsx`) with a clean single-row top bar, hybrid local + Firebase cloud sync drawer (`CloudProjectsDrawer.tsx`), and live offline detection (`OfflineIndicator.tsx`):
 
-| Workflow Mode | Studio Module | Core Capabilities |
+| Sidebar Group | Studio Module | Core Capabilities |
 | :--- | :--- | :--- |
-| **SYNTHESIZE** | **Quantum DiT** | Continuous spacetime ODE flow solvers (Dormand-Prince 5, RK4, Euler), 4K–16K Omni synthesis, qubit telemetry, non-destructive Cinema VFX layer handoff |
-| **SYNTHESIZE** | **Text-to-Animation** | Prompt & Chronicle-to-Video storyboard engine (`gemini-4-hydrogen`), 8 procedural canvas motifs, Web Audio chord synth, `.webm` MediaRecorder video export |
-| **SYNTHESIZE** | **Chronicles** | **Unified Master Timeline** (Ages 0–5 & The Loop), **Tiers 1–5 Lore Codex**, **100-Species Cosmic Codex**, War Thread viewer, 1-click **Animate 5-Age Spine** |
-| **SYNTHESIZE** | **AI Directors** | 4 autonomous agents (*Aura Vance*, *Kaelen Thorne*, *Lyra Solis*, *Orion Kross*) collaborating with 1-click camera/lighting cues |
-| **SYNTHESIZE** | **LEO 8K** | Long-form AI video synthesis up to **100 hours max duration**, VLM dense re-captioner, Magic Hour 2026 cluster dispatch |
-| **SYNTHESIZE** | **Meme 2D** | Multimodal Gemini Vision auto-captioning, draggable typography canvas, Emoji Palette sticker picker, synthetic Web Audio SFX & `.webm` export |
-| **COMPOSITE** | **Holo 3D** | 32-layer stratified depth slicing, 6-axis camera orbit lightfield viewport, `.holo` volumetric JSON manifest export |
-| **COMPOSITE** | **Cinema VFX** | 32K (32000×32000) @ 1000 FPS NLE workstation, 120 GHz `BigInt` sub-frame timebase, ACES 2.0 AP0, `.cube` 3D LUTs, HDR scopes & 192 kHz Fairlight audio |
-| **COMPOSITE** | **YouTube** | Data API v3 resumable video uploader, `gemini-4-argon` CTR/virality metadata generator, Shorts & 4K workflow integration |
-| **COMPOSITE** | **Team** | Up to 50 RBAC seats, 10 isolated production workspaces, 50 TB AES-256 GCM vault, live queue telemetry & version rollback snapshots |
-| **COMPUTE** | **Epoch 2060** | Interactive time-travel audit (1970–2100+), Y2038 32-bit rollover immunity verification, IEEE 754 64-bit safe timestamp normalizer |
-| **COMPUTE** | **Enterprise B2B** | Corporate B2B production pipelines, custom model builder, telemetry compliance, 18% GST tax invoicing |
-| **COMPUTE** | **Market** | Web3 crypto (`ETH`, `SOL`, `MEME`, `USDT`) & Indian UPI dynamic QR template marketplace with audit ledger |
+| **Create** | **Meme 2D** | Multimodal Gemini Vision auto-captioning, draggable typography canvas, Emoji Palette sticker picker, AI Voiceover TTS narration (`gemini-3.8-flash-lite-tts`), synthetic Web Audio SFX & `.webm` export |
+| **Create** | **Text-to-Animation** | Prompt & Chronicle-to-Video storyboard engine (`gemini-4-hydrogen`), 8 procedural canvas motifs, Web Audio chord synth, `.webm` MediaRecorder video export |
+| **Create** | **LEO 8K** | Long-form AI video synthesis up to **100 hours max duration**, VLM dense re-captioner (`gemini-3.1-flash-lite`), Magic Hour 2026 cluster dispatch |
+| **Create** | **Quantum DiT** | Continuous spacetime ODE flow solvers (Dormand-Prince 5, RK4, Euler), 4K–16K synthesis telemetry, non-destructive Cinema VFX layer handoff |
+| **Create** | **Chronicles** | **Unified Master Timeline** (Ages 0–5 & The Loop), **Tiers 1–5 Lore Codex**, **100-Species Cosmic Codex**, 1-click **Animate 5-Age Spine** |
+| **Create** | **AI Directors** | 4 autonomous agents (*Aura Vance*, *Kaelen Thorne*, *Lyra Solis*, *Orion Kross*) collaborating with 1-click camera/lighting cues |
+| **Finish & Publish** | **Cinema VFX** | 32K (32000×32000) @ 1000 FPS NLE workstation, 120 GHz `BigInt` sub-frame timebase, ACES 2.0 AP0, `.cube` 3D LUTs, HDR scopes & 192 kHz Fairlight audio |
+| **Finish & Publish** | **Holo 3D** | 32-layer stratified depth slicing, 6-axis camera orbit lightfield viewport, `.holo` volumetric JSON manifest export |
+| **Finish & Publish** | **YouTube** | Data API v3 resumable video uploader, `gemini-4-hydrogen` viral metadata generator, Google Account sign-in & Firestore cloud draft sync |
+| **Systems & Commerce** | **Team** | Up to 50 RBAC seats, 10 isolated production workspaces, 50 TB AES-256 GCM vault, live queue telemetry & version rollback snapshots |
+| **Systems & Commerce** | **Enterprise B2B** | Corporate B2B production pipelines, custom model builder, telemetry compliance, 18% GST tax invoicing |
+| **Systems & Commerce** | **Market** | Web3 crypto (`ETH`, `SOL`, `MEME`, `USDT`) & Indian UPI dynamic QR template marketplace with audit ledger |
+| **Systems & Commerce** | **Epoch 2060** | Interactive time-travel audit (1970–2100+), Y2038 32-bit rollover immunity verification, IEEE 754 64-bit safe timestamp normalizer |
 
 ---
 
-## 🚀 Key Feature Deep-Dives
+## Key Capabilities in v2.4.0
 
-### 1. 🎬 Text-to-Animation Video Generator (`Text-to-Animation`)
-Turn any multi-sentence story, concept prompt, or the **Unified 5-Age Cosmic Spine** into a live animated video directly in the browser:
-- **AI Storyboard Director (`POST /api/animation/storyboard`)**: Powered by **`gemini-4-hydrogen`** (`ThinkingLevel.LOW` + JSON Schema) with a 7.5s timeout and deterministic client compiler (`compilePromptToStoryboard`) so every prompt reliably produces paced multi-scene animations even offline.
-- **4 Quick Presets**: *5-Age Master Chronicle*, *The Last Great Time War*, *Forerunner–Flood War*, and *Wildcard Humanity 2060*.
-- **4 Visual Styles & Multi-Format Output**: *Cosmic Odyssey*, *Anime Sakuga*, *Cyberpunk Neon*, and *Noir Editorial*; `16:9 Landscape`, `9:16 Vertical`, `1:1 Square`; `24` / `30` / `60` FPS.
-- **8 Procedural Visual Motifs & 5 Camera Trajectories**: Real-time HTML5 2D Canvas engine (`overvoid-dream`, `star-forge`, `fleet-battle`, `halo-ring`, `time-vortex`, `wildcard-aurora`, `manifold-loop`, `cyber-metropolis`) with `dolly-in`, `orbit-pan`, `warp-tunnel`, `parallax-drift`, and `kinetic-shake`.
-- **Playable `.webm` Export + Web Audio Synth**: Encodes video + optional synthesized cosmic chord track via `MediaRecorder` with automatic VP8/VP9 video-only fallback when audio sinks are unavailable, plus inline `<video controls>` playback, `.webm` file download, editable scene cards, and **Send to Cinema VFX**.
+### 1. Hybrid Local Storage + Firebase Auth & Firestore Cloud Sync
+- **Instant Offline Workflow**: Meme canvases, audio layers, and workspace state stay responsive in local browser storage even when offline (`useOnlineStatus.ts` + `OfflineIndicator.tsx`).
+- **Private Cloud Projects & Drafts**: Sign in with Google (`FirebaseContext.tsx`) to save and load Meme Studio projects (`/users/{userId}/projects/{projectId}`) and YouTube metadata drafts (`/users/{userId}/youtubeDrafts/{draftId}`) privately in Firestore. Large base64 blobs are stripped before cloud serialization (`src/utils/cloudSyncUtils.ts`) so documents stay lightweight and fast.
+- **Granular Privacy & Delete My Data**: Inside `CloudProjectsDrawer.tsx`, creators can clear **Local Browser Data**, **Cloud Firestore Data**, or **Delete Everything** with confirmation safeguards.
+- **Hardened Security Rules**: `firestore.rules` enforces default-deny, strict owner scoping (`request.auth.uid == userId`), document ID format checks, exact field whitelists (`hasOnly`), and server-time invariants, validated in CI via `npm run lint:rules` (`@firebase/eslint-plugin-security-rules`).
 
-### 2. 📜 Unified Chronicles & 100-Species Cosmic Codex (`Chronicles`)
-Explore a structured crossover lore engine inside `UnifiedTimelineTab` & `TierCodexView`:
-- **Unified Master Timeline**: *Age 0 (Before Time)* through *Age 5 (The Wildcard Age)* and *The Loop*, featuring cross-linked entities, eras, and war threads.
-- **5 Installment Tiers & 100-Species Cosmic Codex**: Filterable across cosmic tiers (*Conceptual Primordials*, *Higher-Order Manipulators*, *Spacefaring Hegemonies*, *Post-Biological / Temporal Empires*, *Ascendant Wildcards*).
-- **Direct Studio Handoff**: Launch any chronicle or the full 5-Age Spine straight into **Text-to-Animation** (`Animate 5-Age Spine`) or **Quantum DiT**.
+### 2. Real Gemini AI Workflows & Voiceover Narration
+- **AI Voiceover Narration (`POST /api/audio/tts`)**: Powered by **`gemini-3.8-flash-lite-tts`** (via `@google/genai` `v1beta`), turning punchlines or narration scripts into playable `audio/wav` tracks directly inside `MemeAudioLayerPanel.tsx` for `.webm` video export.
+- **Multimodal Vision, Storyboarding & Co-Director**: Powered by **`gemini-4-hydrogen`** and **`gemini-3.1-flash-lite`** across `/api/magic-captions`, `/api/generate-meme-image`, `/api/chat-director`, `/api/animation/storyboard`, `/api/youtube/generate-metadata`, `/api/director/dialogue`, `/api/expand-prompt`, and `/api/leo/vlm-recaption`, all with deterministic local fallbacks when offline or when `GEMINI_API_KEY` is omitted.
 
-### 3. ⚛️ 06/11/2026 Hardware Architect & Software Standard (`2026.11.06-stable`)
-- **Hardware Catalog (`GET /api/architecture/06-11-2026`)**: NVIDIA GB200 NVL72 (1.44 EF FP4, 13.5 TB VRAM), NVIDIA B200 HGX, Google TPU v6e Trillium, AMD Instinct MI325X, Apple M4 Max Silicon, and Qualcomm Snapdragon 8 Elite.
-- **Cluster Scaling Simulator**: Interactive 1–64 node scaling with aggregate VRAM, PFLOPS, and NVLink/OCS interconnect efficiency modeling.
-- **64-Bit Sub-Frame Timebase & Epoch Safety**: `120,000,000,000n` ticks/sec (`BigInt`) for zero drift at 1000 FPS paired with IEEE 754 64-bit millisecond UTC timestamps audited through `2060-01-01` and beyond.
-
-### 4. 🎞️ Cinema VFX Studio Master (32K · 1000 FPS · ACES 2.0 · 192 kHz)
-- **Resolutions & Proxy Downscaling**: 720p up to **32K Ultra Master (32000×32000)** with `1:1` to `1/16 Super Proxy` real-time playback.
-- **Color Science**: ACES 2.0 AP0, OpenColorIO v2, 32-bit float pipeline, built-in `.cube` 3D LUTs (*Kodak Vision3 2383*, *Fujifilm ETERNA 500T*, etc.), Luma Waveform, RGB Parade, Vectorscope, and False Color scopes.
-- **Fairlight 192 kHz Audio & Magnetic Multi-Track Timeline**: 32-bit float bus summing, Dolby Atmos 7.1.4, EBU R128 (`-14 LUFS`), and V1–V3 / FX / A1–A2 razor/ripple/slip editing.
-- **Seamless Clip Handoff**: Clips generated in **Quantum DiT** or **Text-to-Animation** drop directly into **Cinema VFX** as non-destructive timeline layers.
-
-### 5. 💳 India Localized Billing, Security & Android Packaging
-| Tier | Price | AI Video Duration | Seats / Workspaces | Cloud Vault & Billing |
-| :--- | :--- | :--- | :--- | :--- |
-| **Free Tier** | ₹0 / mo | 15 seconds max | 2 Seats / 1 Workspace | 1 GB Cache · 10 captions/day |
-| **India Creator Pro** | **₹999 / mo** | **Up to 100 Hours** | 1 Pro Seat / 1 Workspace | 100 GB AES-256 · Zero Watermark · UPI AutoPay |
-| **Team / Enterprise** | **₹99,999 / mo** | **Unlimited 100-Hour** | **50 RBAC Seats / 10 Workspaces** | **50 TB AES-256 GCM** · 18% GST Tax Invoice · 8-Node Cluster |
-
-- **Offline Android APK & AAB Packaging**: Local Gradle/Capacitor Android compilation (SDK 36 / `minSdk 24`); automated direct-to-store publishing stays disabled by design to protect keystores and developer credentials.
+### 3. PWA & Hardened Android Packaging
+- **Installable Offline PWA**: Configured via `vite-plugin-pwa` in `vite.config.ts` with Workbox precaching, Google Fonts runtime caching, `public/manifest.webmanifest` (`short_name: "MemeForge"`), and an accessible in-app install guide modal (`PWAInstallButton.tsx`).
+- **Hardened Android Build**: `android/app/src/main/AndroidManifest.xml` enforces `android:allowBackup="false"` and `android:usesCleartextTraffic="false"`, `capacitor.config.json` enforces `"cleartext": false`, and `android/app/build.gradle.kts` activates release signing strictly from environment variables (`KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) with zero hardcoded fallback passwords.
 
 ---
 
-## 🛠️ Getting Started (Local Development)
+## Getting Started (Local Development)
 
 ### Prerequisites
-- **[Node.js](https://nodejs.org/)**: `v20.0.0+` (CI tested on `20.x` & `22.x`)
+- **[Node.js](https://nodejs.org/)**: `v20.0.0+` (CI verified on `20.x` & `22.x`)
 - **npm**: `v9.0.0+`
 
 ### 1. Installation
@@ -89,136 +67,129 @@ npm install
 ```bash
 cp .env.example .env
 ```
-Configure `.env`:
-```env
-# Server-side Google GenAI SDK key (optional; deterministic local fallbacks active if omitted)
-GEMINI_API_KEY="your-gemini-api-key-here"
 
-# Optional Magic Hour 2026 video cluster key
-MAGIC_HOUR_API_KEY=""
-
-# Full-stack Express 5 + Vite 8 server port (AI Studio uses 3000)
-PORT=3000
-NODE_ENV=development
-APP_URL="http://localhost:3000"
-```
+| Variable | Required | Description | Example / Dummy Format |
+| :--- | :---: | :--- | :--- |
+| `GEMINI_API_KEY` | Optional | Server-side Google GenAI SDK key (deterministic local fallbacks activate if omitted) | `your-gemini-api-key` |
+| `MAGIC_HOUR_API_KEY` | Optional | Optional Magic Hour 2026 video cluster API key | `your-magic-hour-key` |
+| `PORT` | Optional | Express 5 + Vite 8 server port (defaults to `3000`) | `3000` |
+| `NODE_ENV` | Optional | Runtime environment (`development` or `production`) | `development` |
+| `APP_URL` | Optional | Public origin URL for full-stack server links | `http://localhost:3000` |
+| `KEYSTORE_PATH` | Release APK/AAB only | Path to local Android release `.jks` keystore | `/path/to/release.jks` |
+| `STORE_PASSWORD` | Release APK/AAB only | Android keystore store password | `change-me-store-pass` |
+| `KEY_ALIAS` | Release APK/AAB only | Android signing key alias | `memeforge-release` |
+| `KEY_PASSWORD` | Release APK/AAB only | Android signing key password | `change-me-key-pass` |
 
 ### 3. Run Automated Tests & Validation
 ```bash
-# Run TypeScript check, all 102 unit tests (20 suites), and production Vite build:
+# Run TypeScript check, Firestore rules lint, all 106 unit tests, and Vite production build:
 npm run validate
 
 # Or run individually:
-npm run lint     # tsc --noEmit
-npm test         # 102 tests via tsx --test (Node built-in test runner)
-npm run build    # Vite 8 production bundle
+npm run lint        # tsc --noEmit
+npm run lint:rules  # eslint firestore.rules
+npm test            # 106 tests across 21 test files via tsx --test
+npm run build       # Vite 8 + VitePWA production bundle
 ```
-
-**Unit Test Coverage (`102 tests` across `20 suites`)**:
-- `src/utils/textToAnimationEngine.test.ts` — Storyboard compiler, motif/camera inference, presets, timeline state & timecode math
-- `src/utils/studioHealth.test.ts` — `/api/health` capability manifest & 2060 epoch safety
-- `src/data/unifiedTimeline.test.ts` & `src/data/tierCodex.test.ts` — Ages 0–5 lore graph, Tiers 1–5, 100-Species Cosmic Codex
-- `src/utils/hardwareArchitect2026.test.ts` — 06/11/2026 hardware catalog & 1–64 node cluster scaling
-- `src/utils/epoch2060Validator.test.ts` — Y2038 rollover immunity & 64-bit timestamp normalization
-- `src/utils/hologramSpatialEngine.test.ts` & `src/utils/quantumEngine2060.test.ts` — 3D parallax projection, `.holo` manifests, ODE spacetime scaling
-- `src/utils/cinemaEngine.test.ts` — 32K gigapixel telemetry, 120 GHz `BigInt` timebase, 192 kHz Fairlight audio
-- `src/utils/b2bEnterpriseEngine.test.ts`, `src/utils/subscriptionUtils.test.ts`, `src/utils/videoDurationUtils.test.ts` — 100-hour clamping, India ₹999/₹99,999 plans, GST & 50 TB vault metrics
-- `src/utils/memeAudioEngine.test.ts`, `src/data/memeEmojis.test.ts`, `src/utils/youtubeUploadUtils.test.ts`, `src/utils/leo8kEngine.test.ts`, `src/utils/engineMigration2026.test.ts`, `src/utils/dragDropUtils.test.ts`, `src/utils/aiDanceEngine.test.ts`, `tests/meme-logic.test.ts`
 
 ### 4. Start the Full-Stack Development Server
 ```bash
 npm run dev
 ```
-Open [http://localhost:3000](http://localhost:3000) in your browser. Verify server health anytime via:
+Open [http://localhost:3000](http://localhost:3000) in your browser and verify server health anytime via:
 ```bash
 curl http://localhost:3000/api/health
 ```
 
 ---
 
-## 📱 Android Build Instructions
+## Android Build Instructions
 
 ```bash
-# 1. Build production web assets
+# 1. Build production web + PWA assets
 npm run build
 
 # 2. Sync assets to Capacitor Android project
 npx cap sync android
 
-# 3A. Build signed Release App Bundle (.aab)
-cd android && ./gradlew bundleRelease
-
-# 3B. Or build Debug APK (.apk) for ADB sideloading
+# 3A. Build Debug APK (.apk) for ADB sideloading
 cd android && ./gradlew assembleDebug
 adb install android/app/build/outputs/apk/debug/app-debug.apk
+
+# 3B. Build signed Release App Bundle (.aab) (requires KEYSTORE_PATH, STORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD)
+cd android && ./gradlew bundleRelease
 ```
 
 ---
 
-## 📡 Backend API Reference (Express 5 + `@google/genai` v3.3)
+## Backend API Reference (Express 5 + `@google/genai` v3.3.0)
 
-All AI keys stay strictly server-side behind Express 5 `/api/*` endpoints:
+All AI keys stay strictly server-side behind Express 5 `/api/*` endpoints (`15` registered routes in `src/utils/studioHealth.ts`):
 
 | Route | Method | Engine / Model | Purpose |
 | :--- | :---: | :--- | :--- |
-| `/api/health` | `GET` | `studioHealth` | Live server health, v2.3.0 capabilities, Gemini status, Epoch 2060 check |
-| `/api/animation/storyboard` | `POST` | `gemini-4-hydrogen` | Text-to-Animation multi-scene storyboard generation with 7.5s local fallback |
-| `/api/magic-captions` | `POST` | `gemini-3.8-flash` | Multimodal meme image analysis returning 5 structured comedy captions |
-| `/api/generate-meme-image` | `POST` | `gemini-3.1-flash-lite-image` | Custom meme background & illustration synthesis |
-| `/api/chat-director` | `POST` | `gemini-4-argon` / `3.8-flash` | Comedy co-director chat (`ThinkingLevel.HIGH` optional) |
+| `/api/health` | `GET` | `studioHealth` | Live server health, `v2.4.0` capabilities, Gemini status, Epoch 2060 check |
+| `/api/epoch/verify-time-integrity` | `GET` | IEEE 754 Validator | Y2038 / Y2060 64-bit time integrity audit |
+| `/api/architecture/06-11-2026` | `GET` | `2026.11.06-stable` | Hardware accelerator catalog & architecture baseline |
+| `/api/magic-captions` | `POST` | `gemini-4-hydrogen` | Multimodal meme image analysis returning 5 structured comedy captions |
+| `/api/generate-meme-image` | `POST` | `gemini-4-hydrogen` | Custom sanitized SVG meme background scene synthesis with local fallback |
+| `/api/audio/tts` | `POST` | `gemini-3.8-flash-lite-tts` | Playable WAV voiceover narration synthesis (`v1beta` audio response) |
+| `/api/chat-director` | `POST` | `gemini-4-hydrogen` | Comedy co-director chat (`ThinkingLevel.HIGH` optional) |
 | `/api/expand-prompt` | `POST` | `gemini-3.1-flash-lite` | Low-latency cinematic prompt enhancement |
-| `/api/leo/vlm-recaption` | `POST` | `gemini-3.1-flash-lite` | Dense VLM optics & volumetric lighting re-captioning for 8K DiT |
-| `/api/youtube/generate-metadata` | `POST` | `gemini-4-argon` | High-CTR YouTube titles, descriptions, tags & virality analysis |
+| `/api/leo/vlm-recaption` | `POST` | `gemini-3.1-flash-lite` | Dense VLM optics & lighting re-captioning for LEO video studio |
+| `/api/youtube/generate-metadata` | `POST` | `gemini-4-hydrogen` | High-CTR YouTube titles, descriptions, tags & virality analysis |
 | `/api/youtube/upload` | `POST` | YouTube Data API v3 | Resumable upload with client Bearer OAuth token |
 | `/api/magic-hour/generate` | `POST` | Magic Hour / Sora Compat | 2026 cluster video dispatch (`MAGIC_HOUR_API_KEY` optional) |
 | `/api/quantum/generate` | `POST` | `q-dit-2060-ultra` | Quantum-temporal DiT render simulation & spacetime token telemetry |
-| `/api/director/dialogue` | `POST` | `gemini-3.8-flash` | 4-agent virtual production crew dialogue with 3D viewport actions |
-| `/api/epoch/verify-time-integrity` | `GET` | IEEE 754 Validator | Y2038 / Y2060 time integrity audit |
-| `/api/architecture/06-11-2026` | `GET` | `2026.11.06-stable` | Hardware accelerator catalog & software architecture compliance baseline |
+| `/api/director/dialogue` | `POST` | `gemini-4-hydrogen` | 4-agent virtual production crew dialogue with 3D viewport actions |
+| `/api/animation/storyboard` | `POST` | `gemini-4-hydrogen` | Text-to-Animation multi-scene storyboard generation with local fallback |
 
 ---
 
-## 📂 Project Directory Structure
+## Project Directory Structure
 
-```
-├── .github/workflows/build.yml        # CI matrix (Node 20.x & 22.x): lint, 102 unit tests, build
-├── android/                           # Capacitor native Android Gradle project (SDK 36, minSdk 24)
+```text
+├── .github/workflows/build.yml        # CI matrix (Node 20.x & 22.x): lint, lint:rules, 106 tests, build
+├── android/                           # Hardened Capacitor native Android Gradle project
+├── eslint.config.mjs                  # ESLint security-rules config for firestore.rules
+├── firebase-applet-config.json        # Provisioned Firebase web SDK & Firestore database config
+├── firebase-blueprint.json            # Firestore data schema & collection structure blueprint
+├── firestore.rules                    # Deployed Eight Pillars Firestore security rules
 ├── public/                            # PWA icons, manifest.webmanifest & Chronicles lore asset
 ├── scripts/                           # APK/AAB build script & PWA icon generator
 ├── tests/
+│   ├── firestore-rules-spec.test.ts   # Firestore rules invariants & cloudSyncUtils unit tests
 │   └── meme-logic.test.ts             # Word wrap, mood filter & Web3/UPI wallet tests
 ├── src/
-│   ├── components/                    # 31 modular studio tabs, viewports, modals, Emoji Palette & codex views
-│   │   ├── TextToAnimationTab.tsx     # Text-to-Animation Studio, playback scrubber & WebM exporter
-│   │   ├── UnifiedTimelineTab.tsx     # Unified 5-Age Chronicles + Tiers 1–5 + Codex hub
-│   │   ├── TierCodexView.tsx          # Filterable 100-Species Cosmic Codex & tier installments
-│   │   ├── QuantumEngineHubTab.tsx    # Quantum-Temporal DiT ODE hub
-│   │   ├── HoloSpatialCanvasTab.tsx   # 32-layer 3D spatial lightfield canvas & .holo exporter
-│   │   ├── MultiAgentDirectorTab.tsx  # 4-agent AI Director room
-│   │   ├── Epoch2060DiagnosticTab.tsx # Epoch 2060 time-travel audit dashboard
-│   │   ├── CinemaVfxEditorTab.tsx     # 32K / 1000 FPS / ACES 2.0 / 192 kHz Cinema VFX editor
-│   │   ├── LeoStudioTab.tsx           # 100-hour LEO 8K & Magic Hour cluster studio
-│   │   ├── EnterpriseB2BTab.tsx       # Enterprise B2B licensing & workspace console
-│   │   ├── YouTubePublishTab.tsx      # YouTube Data API v3 publisher & Gemini 4 Argon SEO
-│   │   ├── TeamWorkspaceTab.tsx       # 50-seat RBAC hub, 50 TB vault & render queues
-│   │   ├── MarketplaceTab.tsx         # Web3 crypto & UPI template marketplace
-│   │   └── ...                        # MemeCanvas, MemeToolbar, EmojiPalette, HardwareArchitectureModal & modals
+│   ├── components/                    # Modular studio tabs, sidebar, CloudProjectsDrawer, OfflineIndicator, ErrorBoundary & modals
+│   │   ├── StudioSidebar.tsx          # Collapsible 248px studio navigation rail
+│   │   ├── CloudProjectsDrawer.tsx    # Google Sign-In, cloud projects/drafts sync & Delete My Data
+│   │   ├── OfflineIndicator.tsx       # Live offline status banner
+│   │   ├── ErrorBoundary.tsx          # Resilient React error boundary with recovery controls
+│   │   ├── MemeAudioLayerPanel.tsx    # Synth SFX + live Gemini 3.8 TTS voiceover generator
+│   │   ├── YouTubePublishTab.tsx      # YouTube Data API v3 publisher, Gemini 4 Hydrogen SEO & Cloud Drafts
+│   │   └── ...                        # TextToAnimationTab, CinemaVfxEditorTab, QuantumEngineHubTab, etc.
+│   ├── contexts/
+│   │   └── FirebaseContext.tsx        # Firebase Auth (Google) + Firestore CRUD & Delete My Data provider
 │   ├── data/                          # Templates, emoji catalog, unified timeline & 100-species codex + tests
-│   ├── types/                         # TypeScript models (cinemaEngine, future2060, b2bEnterprise, etc.)
-│   ├── utils/                         # Procedural renderers, ODE math, audio PCM, WebM, validators + tests
-│   │   ├── animationCanvasRenderer.ts # 8-motif procedural Canvas renderer & resilient WebM exporter
-│   │   ├── textToAnimationEngine.ts   # Prompt-to-storyboard compiler & playback math + tests
-│   │   └── studioHealth.ts            # Standardized /api/health capability builder + tests
-│   ├── App.tsx                        # 3-Mode (Synthesize / Composite / Compute) 13-tab studio shell
-│   └── main.tsx                       # React 19 root mount
+│   ├── hooks/
+│   │   ├── useOnlineStatus.ts         # Browser online/offline status listener
+│   │   └── usePWAInstall.ts           # BeforeInstallPrompt & standalone install state hook
+│   ├── lib/
+│   │   └── firebase.ts                # Firebase App, Auth, Firestore initialization & structured error helper
+│   ├── types/                         # TypeScript models (meme, subscription, cinemaEngine, future2060, b2bEnterprise, etc.)
+│   ├── utils/                         # Renderers, ODE math, audio PCM, cloudSyncUtils, studioHealth & unit tests
+│   ├── App.tsx                        # Sidebar + top-bar shell integrating all 13 workspaces & Cloud Sync
+│   └── main.tsx                       # React 19 root mount wrapped in ErrorBoundary & FirebaseProvider
 ├── server.ts                          # Express 5 backend proxying GenAI SDK & serving Vite 8 middleware
-└── package.json                       # v2.3.0 dependencies, test suite (102 tests) & validate script
+├── vite.config.ts                     # Vite 8 + React + Tailwind v4 + VitePWA Workbox configuration
+└── package.json                       # v2.4.0 dependencies, scripts (lint, lint:rules, test, validate, build)
 ```
 
 ---
 
-## ⚖️ Security, Legal & Licensing
+## Security, Legal & Licensing
 
 - **[Security Policy (SECURITY.md)](SECURITY.md)** · **[Privacy Policy (PRIVACY.md)](PRIVACY.md)** · **[Terms of Service (TERMS.md)](TERMS.md)** · **[Apache License 2.0 (LICENSE)](LICENSE)**
 
-Licensed under **Apache License, Version 2.0**. Public code indexing and reference hubs may index this repository provided full author attribution (`Gitinclo`) and `LICENSE` are preserved without relicensing.
+Licensed under **Apache License, Version 2.0**.

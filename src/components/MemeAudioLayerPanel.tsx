@@ -25,6 +25,8 @@ import {
   Repeat,
   Gauge,
   Search,
+  Mic,
+  Loader2,
 } from 'lucide-react';
 
 interface MemeAudioLayerPanelProps {
@@ -45,7 +47,53 @@ export const MemeAudioLayerPanel: React.FC<MemeAudioLayerPanelProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [previewingId, setPreviewingId] = useState<string | null>(null);
+  const [ttsScript, setTtsScript] = useState<string>('');
+  const [ttsVoice, setTtsVoice] = useState<string>('Kore');
+  const [isGeneratingTts, setIsGeneratingTts] = useState<boolean>(false);
+  const [ttsError, setTtsError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleGenerateAiVoiceover = async () => {
+    const script = ttsScript.trim();
+    if (!script) {
+      setTtsError('Enter a short script or punchline to synthesize.');
+      return;
+    }
+    setTtsError(null);
+    setIsGeneratingTts(true);
+    try {
+      const res = await fetch('/api/audio/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text: script,
+          voiceName: ttsVoice,
+          style: 'Punchy, expressive comedy narrator',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.audioDataUrl) {
+        throw new Error(data.error || 'Voiceover generation failed');
+      }
+      onChangeAudioConfig({
+        selectedEffectId: 'custom',
+        customAudioUrl: data.audioDataUrl,
+        customAudioName: `AI Voice (${ttsVoice})`,
+      });
+      playMemeAudio({
+        selectedEffectId: null,
+        customAudioUrl: data.audioDataUrl,
+        volume: audioConfig.volume,
+        playbackRate: audioConfig.playbackRate,
+        loop: false,
+        delaySec: 0,
+      });
+    } catch (err: any) {
+      setTtsError(err.message || 'Unable to generate AI voiceover.');
+    } finally {
+      setIsGeneratingTts(false);
+    }
+  };
 
   const categories = ['All', 'Gaming', 'Dramatic', 'Funny', 'Reactions', 'Classic'];
 
@@ -234,6 +282,58 @@ export const MemeAudioLayerPanel: React.FC<MemeAudioLayerPanelProps> = ({
           </div>
         </div>
       )}
+
+      {/* Gemini AI Voiceover (TTS) */}
+      <div className="p-3.5 bg-slate-950 border border-slate-800 rounded-2xl space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-slate-200">
+            <Mic className="w-3.5 h-3.5 text-cyan-400" />
+            <span>AI Voiceover Narration (Gemini TTS)</span>
+          </div>
+          <select
+            value={ttsVoice}
+            onChange={(e) => setTtsVoice(e.target.value)}
+            aria-label="Voiceover speaker"
+            className="px-2 py-1 text-xs rounded-lg bg-slate-900 border border-slate-700 text-slate-200 focus:outline-none focus:border-cyan-500"
+          >
+            <option value="Kore">Kore</option>
+            <option value="Puck">Puck</option>
+            <option value="Charon">Charon</option>
+            <option value="Fenrir">Fenrir</option>
+            <option value="Zephyr">Zephyr</option>
+          </select>
+        </div>
+
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={ttsScript}
+            onChange={(e) => setTtsScript(e.target.value)}
+            maxLength={400}
+            placeholder="Type narration or meme punchline to speak..."
+            className="flex-1 min-h-[36px] px-3 py-1.5 text-xs bg-slate-900 border border-slate-800 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+          />
+          <button
+            type="button"
+            onClick={handleGenerateAiVoiceover}
+            disabled={isGeneratingTts}
+            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 whitespace-nowrap"
+          >
+            {isGeneratingTts ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Generating...</span>
+              </>
+            ) : (
+              <span>Synthesize WAV</span>
+            )}
+          </button>
+        </div>
+
+        {ttsError && (
+          <p className="text-xs text-red-400">{ttsError}</p>
+        )}
+      </div>
 
       {/* Audio Controls: Volume, Speed, Loop */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-slate-950 border border-slate-800/80 rounded-2xl">

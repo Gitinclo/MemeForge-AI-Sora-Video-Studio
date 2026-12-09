@@ -55,6 +55,20 @@ const ai = new GoogleGenAI({
   },
 });
 
+// Dedicated v1beta client for Gemini 3.8 TTS (speechMetadata & speechConfig require v1beta)
+const ttsAi = new GoogleGenAI({
+  apiKey: apiKey,
+  apiVersion: 'v1beta',
+  httpOptions: {
+    headers: {
+      'User-Agent': 'aistudio-build',
+    },
+  },
+});
+
+const ALLOWED_TTS_VOICES = ['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr'] as const;
+const LOCAL_STUDIO_PREVIEW_PATH = '/icon.svg';
+
 interface MagicCaptionRequest {
   imageBase64?: string;
   templateName?: string;
@@ -156,9 +170,10 @@ detectedScene: A concise, insightful description of the detected objects, charac
     });
 
     const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash',
+      model: 'gemini-4-hydrogen',
       contents: { parts },
       config: {
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         systemInstruction: 'You are an elite meme lord and comedy writer who understands viral formats, visual pacing, irony, sarcasm, Gen-Z humor, and tech culture.',
         responseMimeType: 'application/json',
         responseSchema: {
@@ -214,50 +229,161 @@ detectedScene: A concise, insightful description of the detected objects, charac
   }
 });
 
-// 2. Generate Custom Meme Background / Art using Gemini Image model
+// 2. Generate Custom Meme Background / Vector Scene Art using Gemini 4 Hydrogen
 app.post('/api/generate-meme-image', async (req: Request, res: Response) => {
   const { prompt, aspectRatio = '1:1' } = req.body;
+  const safePrompt = typeof prompt === 'string' ? prompt.slice(0, 400).trim() : '';
+
+  if (!safePrompt) {
+    return res.status(400).json({ error: 'Prompt is required for meme scene generation.' });
+  }
+
+  const dims =
+    aspectRatio === '16:9'
+      ? { w: 1280, h: 720 }
+      : aspectRatio === '9:16'
+      ? { w: 720, h: 1280 }
+      : aspectRatio === '4:3'
+      ? { w: 1024, h: 768 }
+      : { w: 1024, h: 1024 };
+
+  const escapeXml = (str: string) =>
+    str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  const buildLocalSvgFallback = (title: string) => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dims.w} ${dims.h}" width="${dims.w}" height="${dims.h}">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="50%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#083344"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="45%" r="50%">
+      <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#06b6d4" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="100%" height="100%" fill="url(#bg)"/>
+  <circle cx="${dims.w / 2}" cy="${dims.h * 0.45}" r="${Math.min(dims.w, dims.h) * 0.36}" fill="url(#glow)"/>
+  <g stroke="#22d3ee" stroke-opacity="0.22" fill="none" stroke-width="2">
+    <circle cx="${dims.w / 2}" cy="${dims.h * 0.45}" r="${Math.min(dims.w, dims.h) * 0.28}"/>
+    <circle cx="${dims.w / 2}" cy="${dims.h * 0.45}" r="${Math.min(dims.w, dims.h) * 0.18}"/>
+    <line x1="0" y1="${dims.h * 0.78}" x2="${dims.w}" y2="${dims.h * 0.78}"/>
+  </g>
+  <text x="50%" y="50%" text-anchor="middle" fill="#e2e8f0" font-family="sans-serif" font-weight="700" font-size="${Math.round(Math.min(dims.w, dims.h) * 0.045)}">${escapeXml(title.slice(0, 48))}</text>
+</svg>`;
+    return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+  };
 
   if (!hasApiKey) {
-    return res.status(400).json({
-      error: 'GEMINI_API_KEY required for AI image generation. Configure it in Settings > Secrets.',
+    return res.json({
+      success: true,
+      imageUrl: buildLocalSvgFallback(safePrompt),
+      engine: 'Procedural Vector Scene (Offline)',
     });
   }
 
   try {
     const response = await ai.models.generateContent({
-      model: 'gemini-3.1-flash-lite-image',
-      contents: {
-        parts: [
-          {
-            text: `High quality expressive comedic meme template photo or illustration: ${prompt}. Clean blank space or natural framing suitable for adding meme captions. Funny expressive reaction.`,
-          },
-        ],
-      },
+      model: 'gemini-4-hydrogen',
+      contents: `Design a bold, expressive, stylized SVG illustration (viewBox="0 0 ${dims.w} ${dims.h}") for a meme background depicting: "${safePrompt}".
+Rules:
+- Output ONLY a single valid <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dims.w} ${dims.h}">...</svg> document (no markdown fences, no script tags, no external URLs).
+- Leave clean framing at top and bottom for meme captions.
+- Use rich layered gradients, geometric shapes, expressive silhouettes, and vibrant studio lighting.`,
       config: {
-        imageConfig: {
-          aspectRatio: aspectRatio as any,
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+      },
+    });
+
+    const raw = (response.text || '').trim();
+    const svgMatch = raw.match(/<svg[\s\S]*?<\/svg>/i);
+    const cleanedSvg = svgMatch
+      ? svgMatch[0].replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+="[^"]*"/gi, '')
+      : '';
+
+    const imageUrl = cleanedSvg
+      ? `data:image/svg+xml;base64,${Buffer.from(cleanedSvg).toString('base64')}`
+      : buildLocalSvgFallback(safePrompt);
+
+    return res.json({
+      success: true,
+      imageUrl,
+      engine: cleanedSvg ? 'Gemini 4 Hydrogen Vector Studio' : 'Procedural Vector Scene',
+    });
+  } catch (err: any) {
+    console.error('Meme scene generation error:', err);
+    return res.status(500).json({ error: err.message || 'Scene generation failed' });
+  }
+});
+
+// 2.5. Real AI Voiceover Narration (Gemini 3.8 Flash Lite TTS via v1beta)
+app.post('/api/audio/tts', async (req: Request, res: Response) => {
+  const { text, voiceName = 'Kore', style = 'Expressive, clear video narrator' } = req.body as {
+    text?: string;
+    voiceName?: string;
+    style?: string;
+  };
+
+  const safeText = typeof text === 'string' ? text.slice(0, 800).trim() : '';
+  if (!safeText) {
+    return res.status(400).json({ error: 'Narration text is required.' });
+  }
+
+  const validVoice = ALLOWED_TTS_VOICES.includes(voiceName as (typeof ALLOWED_TTS_VOICES)[number])
+    ? voiceName
+    : 'Kore';
+  const safeStyle = typeof style === 'string' ? style.slice(0, 140).trim() : 'Expressive narrator';
+
+  if (!hasApiKey) {
+    return res.status(400).json({
+      error: 'GEMINI_API_KEY is not configured on the server. Set it in Settings > Secrets to generate Gemini TTS voiceovers.',
+    });
+  }
+
+  try {
+    const response = await ttsAi.models.generateContent({
+      model: 'gemini-3.8-flash-lite-tts',
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            {
+              text: safeText,
+              speechMetadata: {
+                style: safeStyle,
+              },
+            },
+          ],
+        },
+      ],
+      config: {
+        responseModalities: ['AUDIO'],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: { voiceName: validVoice },
+          },
         },
       },
     });
 
-    let imageUrl = '';
-    const candidateParts = response.candidates?.[0]?.content?.parts || [];
-    for (const part of candidateParts) {
-      if (part.inlineData) {
-        imageUrl = `data:${part.inlineData.mimeType || 'image/png'};base64,${part.inlineData.data}`;
-        break;
-      }
+    const audioPart = response.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
+    const base64Audio = audioPart?.inlineData?.data;
+
+    if (!base64Audio) {
+      return res.status(502).json({ error: 'No audio returned from Gemini TTS model.' });
     }
 
-    if (!imageUrl) {
-      return res.status(500).json({ error: 'No image data returned from model' });
-    }
-
-    return res.json({ success: true, imageUrl });
+    return res.json({
+      success: true,
+      audioDataUrl: `data:audio/wav;base64,${base64Audio}`,
+      mimeType: 'audio/wav',
+      voiceName: validVoice,
+      modelUsed: 'gemini-3.8-flash-lite-tts',
+    });
   } catch (err: any) {
-    console.error('Image generation error:', err);
-    return res.status(500).json({ error: err.message || 'Image generation failed' });
+    console.error('Gemini TTS generation error:', err);
+    return res.status(500).json({ error: err.message || 'Voiceover synthesis failed' });
   }
 });
 
@@ -284,11 +410,13 @@ app.post('/api/chat-director', async (req: Request, res: Response) => {
     }));
 
     const response = await ai.models.generateContent({
-      model: deepThinking ? 'gemini-4-argon' : 'gemini-3.8-flash',
+      model: 'gemini-4-hydrogen',
       contents: formattedContents,
       config: {
         systemInstruction: `You are an elite creative Co-Director and meme strategist specializing in comedic timing, internet subcultures, viral framing, typography choices, and video scene pacing. Your role is: ${role}. Be witty, practical, concise, and give actionable suggestions for text, composition, and colors.`,
-        ...(deepThinking ? { thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH } } : {})
+        thinkingConfig: {
+          thinkingLevel: deepThinking ? ThinkingLevel.HIGH : ThinkingLevel.LOW,
+        },
       },
     });
 
@@ -460,43 +588,32 @@ Output a JSON object with:
 
     parts.push({ text: promptText });
 
-    // Use Gemini 4 Argon for long-context vision and viral analysis
-    let response;
-    try {
-      response = await ai.models.generateContent({
-        model: 'gemini-4-argon',
-        contents: { parts },
-        config: {
-          systemInstruction: 'You are an elite YouTube growth strategist and viral metadata specialist.',
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              title: { type: Type.STRING },
-              description: { type: Type.STRING },
-              tags: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              categoryId: { type: Type.STRING },
-              viralityScore: { type: Type.NUMBER },
-              predictedCtr: { type: Type.STRING },
-              hookAnalysis: { type: Type.STRING },
+    // Use Gemini 4 Hydrogen for fast multimodal YouTube viral metadata analysis
+    const response = await ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: { parts },
+      config: {
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        systemInstruction: 'You are an elite YouTube growth strategist and viral metadata specialist.',
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            title: { type: Type.STRING },
+            description: { type: Type.STRING },
+            tags: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING },
             },
-            required: ['title', 'description', 'tags', 'categoryId'],
+            categoryId: { type: Type.STRING },
+            viralityScore: { type: Type.NUMBER },
+            predictedCtr: { type: Type.STRING },
+            hookAnalysis: { type: Type.STRING },
           },
+          required: ['title', 'description', 'tags', 'categoryId'],
         },
-      });
-    } catch (argonErr) {
-      console.warn('Gemini 4 Argon fallback to gemini-3.8-flash:', argonErr);
-      response = await ai.models.generateContent({
-        model: 'gemini-3.8-flash',
-        contents: { parts },
-        config: {
-          responseMimeType: 'application/json',
-        },
-      });
-    }
+      },
+    });
 
     const parsed = JSON.parse(response.text || '{}');
     return res.json({
@@ -510,7 +627,7 @@ Output a JSON object with:
         predictedCtr: parsed.predictedCtr || '12.4% - 16.0%',
         hookAnalysis: parsed.hookAnalysis || fallbackData.hookAnalysis,
       },
-      modelUsed: 'gemini-4-argon',
+      modelUsed: 'gemini-4-hydrogen',
     });
   } catch (error: any) {
     console.error('YouTube Metadata Generation Error:', error);
@@ -699,7 +816,7 @@ app.post('/api/magic-hour/generate', async (req: Request, res: Response) => {
       migratedFrom: 'sora-2',
       engine: 'Magic Hour High-Speed Cluster',
       status: 'completed',
-      outputUrl: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=1200&q=80',
+      outputUrl: LOCAL_STUDIO_PREVIEW_PATH,
       specs: {
         prompt: safePrompt,
         resolution,
@@ -772,7 +889,7 @@ app.post('/api/quantum/generate', async (req: Request, res: Response) => {
             'Acoustic Field Modulation',
           ]
         : [],
-      previewUrl: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=1200&q=80',
+      previewUrl: LOCAL_STUDIO_PREVIEW_PATH,
     });
   } catch (err: any) {
     return res.status(500).json({ error: err.message || 'Quantum render dispatch failed' });
@@ -787,7 +904,7 @@ app.post('/api/director/dialogue', async (req: Request, res: Response) => {
     if (hasApiKey) {
       try {
         const response = await ai.models.generateContent({
-          model: 'gemini-3.8-flash',
+          model: 'gemini-4-hydrogen',
           contents: `You are the core neural coordinator for a 2060 Autonomous Virtual Film Production Crew.
 Given the concept: "${concept}"
 Generate collaborative dialogue between four specialized 2060 agents:

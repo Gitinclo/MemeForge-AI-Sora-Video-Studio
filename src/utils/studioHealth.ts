@@ -1,4 +1,4 @@
-export const STUDIO_VERSION = '2.3.0';
+export const STUDIO_VERSION = '2.4.0';
 export const STUDIO_ARCHITECTURE_STANDARD = '06/11/2026-ARCHITECT-STABLE';
 
 export interface StudioHealthPayload {
@@ -19,6 +19,8 @@ export interface StudioHealthPayload {
     chroniclesCodex: boolean;
     enterpriseB2B: boolean;
     androidPackaging: boolean;
+    aiVoiceoverTts: boolean;
+    cloudSync: boolean;
   };
   endpoints: string[];
 }
@@ -29,6 +31,7 @@ export const REGISTERED_API_ENDPOINTS: string[] = [
   'GET /api/architecture/06-11-2026',
   'POST /api/magic-captions',
   'POST /api/generate-meme-image',
+  'POST /api/audio/tts',
   'POST /api/chat-director',
   'POST /api/expand-prompt',
   'POST /api/leo/vlm-recaption',
@@ -67,6 +70,8 @@ export function buildStudioHealthPayload(options: {
       chroniclesCodex: true,
       enterpriseB2B: true,
       androidPackaging: true,
+      aiVoiceoverTts: true,
+      cloudSync: true,
     },
     endpoints: [...REGISTERED_API_ENDPOINTS],
   };
