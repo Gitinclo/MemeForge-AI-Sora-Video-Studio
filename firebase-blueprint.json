@@ -27,7 +27,8 @@
         },
         "activePlan": {
           "type": "string",
-          "enum": ["free", "india_pro", "company_team"]
+          "enum": ["free", "india_pro", "company_team"],
+          "description": "Server-managed subscription tier. Locked to 'free' on client create and immutable on client update."
         },
         "createdAt": {
           "type": "string",

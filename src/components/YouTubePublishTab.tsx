@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { studioApiFetch } from '../lib/studioApiClient';
 import {
   SquarePlay as Youtube,
   Sparkles,
@@ -199,7 +200,7 @@ export const YouTubePublishTab: React.FC<YouTubePublishTabProps> = ({
 
       const currentPrompt = videoSource === 'leo' ? leoVideoPrompt : 'Viral internet meme format';
 
-      const response = await fetch('/api/youtube/generate-metadata', {
+      const response = await studioApiFetch('/api/youtube/generate-metadata', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

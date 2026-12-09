@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { MEME_TEMPLATES } from '../data/memeTemplates';
 import { MemeTemplate, MemeMood } from '../types/meme';
+import { studioApiFetch } from '../lib/studioApiClient';
 import {
   Search,
   Upload,
@@ -143,13 +144,13 @@ export const MemeTemplateSelector: React.FC<MemeTemplateSelectorProps> = ({
     setIsGeneratingAi(true);
     setAiError('');
     try {
-      const res = await fetch('/api/generate-meme-image', {
+      const res = await studioApiFetch('/api/generate-meme-image', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prompt: aiPrompt }),
       });
       const data = await res.json();
-      if (data.imageUrl) {
+      if (res.ok && data.imageUrl) {
         onCustomImageUpload(data.imageUrl, `AI: ${aiPrompt.slice(0, 25)}`);
       } else {
         setAiError(data.error || 'Failed to generate meme image');

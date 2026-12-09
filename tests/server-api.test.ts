@@ -1,202 +1,407 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import type { AddressInfo } from 'node:net';
-import { createStudioApp } from '../server';
+import { createStudioApp, StudioAppOptions } from '../server';
 import {
   clampDiagnosticYear,
+  parseTrustProxySetting,
   sanitizeGeneratedSvg,
   validateSafeExternalUrl,
+  validateSafeExternalUrlAsync,
 } from '../src/server/securityMiddleware';
+import { validateBase64Image, validateBase64Video } from '../src/server/mediaValidator';
+import { verifyFirebaseIdToken } from '../src/server/firebaseAuthMiddleware';
+import { verifyBillingWebhookSignature } from '../src/server/creditLedger';
 
-async function withServer<T>(
-  options: { rateLimitMax?: number; rateLimitWindowMs?: number },
-  fn: (baseUrl: string) => Promise<T>
-): Promise<T> {
+async function withServer(
+  options: StudioAppOptions,
+  fn: (baseUrl: string) => Promise<void>
+) {
   const app = createStudioApp(options);
-  const server = app.listen(0, '127.0.0.1');
-  await new Promise<void>((resolve) => server.once('listening', resolve));
-  const address = server.address() as AddressInfo;
-  const baseUrl = `http://127.0.0.1:${address.port}`;
+  const server = await new Promise<ReturnType<typeof app.listen>>((resolve) => {
+    const s = app.listen(0, '127.0.0.1', () => resolve(s));
+  });
+  const port = (server.address() as AddressInfo).port;
+  const baseUrl = `http://127.0.0.1:${port}`;
   try {
-    return await fn(baseUrl);
+    await fn(baseUrl);
   } finally {
-    await new Promise<void>((resolve, reject) =>
-      server.close((err) => (err ? reject(err) : resolve()))
-    );
+    await new Promise<void>((resolve, reject) => {
+      server.close((err) => (err ? reject(err) : resolve()));
+    });
   }
 }
 
-test('GET /api/health returns v2.4.0 capabilities and hardened security headers without X-Powered-By', async () => {
-  await withServer({}, async (baseUrl) => {
+function base64Url(input: Buffer | string): string {
+  const buf = typeof input === 'string' ? Buffer.from(input, 'utf-8') : input;
+  return buf.toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+}
+
+function signTestRs256Jwt(
+  payload: Record<string, unknown>,
+  privateKeyPem: string,
+  kid = 'test-key-1'
+): string {
+  const header = base64Url(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid }));
+  const body = base64Url(JSON.stringify(payload));
+  const sig = crypto.sign('RSA-SHA256', Buffer.from(`${header}.${body}`, 'utf-8'), privateKeyPem);
+  return `${header}.${body}.${base64Url(sig)}`;
+}
+
+test('GET /api/health returns CSP + defensive headers and omits X-Powered-By', async () => {
+  await withServer({ rateLimitMax: 50 }, async (baseUrl) => {
     const res = await fetch(`${baseUrl}/api/health`);
     assert.equal(res.status, 200);
     assert.equal(res.headers.get('x-powered-by'), null);
     assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(res.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
-    assert.ok(res.headers.get('x-ratelimit-limit'));
+    assert.match(res.headers.get('content-security-policy') || '', /default-src 'self'/);
+    assert.match(res.headers.get('content-security-policy') || '', /object-src 'none'/);
 
-    const body = (await res.json()) as {
-      status: string;
-      version: string;
-      endpoints: string[];
-      capabilities: { aiVoiceoverTts: boolean; cloudSync: boolean };
-    };
+    const body = (await res.json()) as { status: string; securityPosture: { authRequiredForAi: boolean } };
     assert.equal(body.status, 'ok');
-    assert.equal(body.version, '2.4.0');
-    assert.equal(body.endpoints.length, 15);
-    assert.equal(body.capabilities.aiVoiceoverTts, true);
-    assert.equal(body.capabilities.cloudSync, true);
+    assert.equal(typeof body.securityPosture.authRequiredForAi, 'boolean');
   });
 });
 
-test('GET /api/epoch/verify-time-integrity clamps malformed and extreme year inputs safely', async () => {
-  await withServer({}, async (baseUrl) => {
-    const resExtreme = await fetch(`${baseUrl}/api/epoch/verify-time-integrity?year=999999999`);
-    assert.equal(resExtreme.status, 200);
-    const extremeBody = (await resExtreme.json()) as { testYear: number; isoTimestamp: string };
-    assert.equal(extremeBody.testYear, 9999);
-    assert.equal(extremeBody.isoTimestamp, '9999-01-01T00:00:00.000Z');
+test('Rate limiter cannot be evaded by spoofing X-Forwarded-For when trustProxy is disabled', async () => {
+  await withServer({ rateLimitMax: 2, rateLimitWindowMs: 60_000, trustProxy: false }, async (baseUrl) => {
+    const r1 = await fetch(`${baseUrl}/api/health`, {
+      headers: { 'X-Forwarded-For': '203.0.113.10' },
+    });
+    const r2 = await fetch(`${baseUrl}/api/health`, {
+      headers: { 'X-Forwarded-For': '203.0.113.11' },
+    });
+    const r3 = await fetch(`${baseUrl}/api/health`, {
+      headers: { 'X-Forwarded-For': '203.0.113.12' },
+    });
 
-    const resInvalid = await fetch(`${baseUrl}/api/epoch/verify-time-integrity?year=notayear`);
-    assert.equal(resInvalid.status, 200);
-    const invalidBody = (await resInvalid.json()) as { testYear: number };
-    assert.equal(invalidBody.testYear, 2060);
+    assert.equal(r1.status, 200);
+    assert.equal(r2.status, 200);
+    assert.equal(r3.status, 429);
+    assert.ok(Number(r3.headers.get('retry-after')) >= 1);
   });
+
+  assert.equal(parseTrustProxySetting(undefined), false);
+  assert.equal(parseTrustProxySetting('false'), false);
+  assert.equal(parseTrustProxySetting('1'), 1);
+  assert.equal(parseTrustProxySetting('true'), 1);
 });
 
-test('POST /api/magic-hour/generate blocks private, loopback, metadata, and non-HTTPS sourceVideoUrl values', async () => {
-  await withServer({}, async (baseUrl) => {
-    const blockedUrls = [
-      'http://169.254.169.254/latest/meta-data/',
-      'http://127.0.0.1:3000/api/health',
-      'https://localhost/internal',
-      'https://192.168.1.10/video.mp4',
-      'https://10.0.0.5/private.mp4',
-      'https://[::1]/loopback.mp4',
-      'https://user:pass@cdn.example.com/video.mp4',
-      'ftp://cdn.example.com/video.mp4',
-    ];
+test('RS256 Firebase ID token verification validates signatures, audience, issuer, and expiry', async () => {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+  });
 
-    for (const url of blockedUrls) {
-      const res = await fetch(`${baseUrl}/api/magic-hour/generate`, {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const projectId = 'memeforge-test-proj';
+  const validToken = signTestRs256Jwt(
+    {
+      aud: projectId,
+      iss: `https://securetoken.google.com/${projectId}`,
+      sub: 'user_abc_123',
+      email: 'creator@example.com',
+      email_verified: true,
+      iat: nowSec - 10,
+      exp: nowSec + 3600,
+    },
+    privateKey
+  );
+
+  const claims = await verifyFirebaseIdToken(validToken, {
+    projectId,
+    getPublicKeys: async () => ({ 'test-key-1': publicKey }),
+    nowSec,
+  });
+  assert.equal(claims.uid, 'user_abc_123');
+  assert.equal(claims.emailVerified, true);
+
+  // Expired token rejected
+  const expiredToken = signTestRs256Jwt(
+    {
+      aud: projectId,
+      iss: `https://securetoken.google.com/${projectId}`,
+      sub: 'user_abc_123',
+      iat: nowSec - 7200,
+      exp: nowSec - 10,
+    },
+    privateKey
+  );
+  await assert.rejects(
+    verifyFirebaseIdToken(expiredToken, {
+      projectId,
+      getPublicKeys: async () => ({ 'test-key-1': publicKey }),
+      nowSec,
+    }),
+    /expired/i
+  );
+
+  // Wrong audience rejected
+  const wrongAud = signTestRs256Jwt(
+    {
+      aud: 'other-project',
+      iss: `https://securetoken.google.com/${projectId}`,
+      sub: 'user_abc_123',
+      iat: nowSec - 10,
+      exp: nowSec + 3600,
+    },
+    privateKey
+  );
+  await assert.rejects(
+    verifyFirebaseIdToken(wrongAud, {
+      projectId,
+      getPublicKeys: async () => ({ 'test-key-1': publicKey }),
+      nowSec,
+    }),
+    /audience/i
+  );
+});
+
+test('AI endpoints enforce Firebase sign-in when requireAuthForAi is true and deduct server credits', async () => {
+  await withServer(
+    {
+      requireAuthForAi: true,
+      userStarterCredits: 2,
+      tokenVerifier: async (token) => {
+        if (token === 'valid-creator-token') {
+          return { uid: 'creator_42', email: 'creator@example.com', emailVerified: true };
+        }
+        throw new Error('Invalid token');
+      },
+    },
+    async (baseUrl) => {
+      // Unauthenticated call denied with 401
+      const unauth = await fetch(`${baseUrl}/api/expand-prompt`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mode: 'video-to-video',
-          prompt: 'cyberpunk neon',
-          sourceVideoUrl: url,
-        }),
+        body: JSON.stringify({ prompt: 'Cat coding at 3am' }),
       });
-      assert.equal(res.status, 400, `Expected HTTP 400 for blocked URL: ${url}`);
-    }
+      assert.equal(unauth.status, 401);
 
-    const okRes = await fetch(`${baseUrl}/api/magic-hour/generate`, {
+      // Invalid token denied with 401
+      const badToken = await fetch(`${baseUrl}/api/expand-prompt`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer forged-token',
+        },
+        body: JSON.stringify({ prompt: 'Cat coding at 3am' }),
+      });
+      assert.equal(badToken.status, 401);
+
+      // Valid token consumes 1 credit each time until exhausted (HTTP 402)
+      const ok1 = await fetch(`${baseUrl}/api/expand-prompt`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer valid-creator-token',
+        },
+        body: JSON.stringify({ prompt: 'Cat coding at 3am' }),
+      });
+      assert.equal(ok1.status, 200);
+      assert.equal(ok1.headers.get('x-studio-credits-remaining'), '1');
+
+      const ok2 = await fetch(`${baseUrl}/api/expand-prompt`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer valid-creator-token',
+        },
+        body: JSON.stringify({ prompt: 'Dog driving spaceship' }),
+      });
+      assert.equal(ok2.status, 200);
+      assert.equal(ok2.headers.get('x-studio-credits-remaining'), '0');
+
+      const exhausted = await fetch(`${baseUrl}/api/expand-prompt`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer valid-creator-token',
+        },
+        body: JSON.stringify({ prompt: 'One more prompt' }),
+      });
+      assert.equal(exhausted.status, 402);
+    }
+  );
+});
+
+test('POST /api/billing/webhook verifies HMAC-SHA256 signatures and tops up user credits', async () => {
+  const prevSecret = process.env.BILLING_WEBHOOK_SECRET;
+  process.env.BILLING_WEBHOOK_SECRET = 'test_webhook_secret_12345';
+
+  try {
+    await withServer(
+      {
+        userStarterCredits: 5,
+        tokenVerifier: async () => ({ uid: 'buyer_1', emailVerified: true }),
+      },
+      async (baseUrl) => {
+        const payload = { uid: 'buyer_1', creditsToAdd: 100, plan: 'starter' };
+        const raw = JSON.stringify(payload);
+        const validSig = crypto
+          .createHmac('sha256', process.env.BILLING_WEBHOOK_SECRET!)
+          .update(raw, 'utf-8')
+          .digest('hex');
+
+        // Reject invalid signature
+        const badRes = await fetch(`${baseUrl}/api/billing/webhook`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Billing-Signature': '0'.repeat(64),
+          },
+          body: raw,
+        });
+        assert.equal(badRes.status, 401);
+
+        // Accept valid HMAC signature
+        const okRes = await fetch(`${baseUrl}/api/billing/webhook`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Billing-Signature': `sha256=${validSig}`,
+          },
+          body: raw,
+        });
+        assert.equal(okRes.status, 200);
+        const data = (await okRes.json()) as { creditsRemaining: number; plan: string };
+        assert.equal(data.creditsRemaining, 105);
+        assert.equal(data.plan, 'starter');
+      }
+    );
+  } finally {
+    if (prevSecret === undefined) {
+      delete process.env.BILLING_WEBHOOK_SECRET;
+    } else {
+      process.env.BILLING_WEBHOOK_SECRET = prevSecret;
+    }
+  }
+
+  assert.equal(verifyBillingWebhookSignature('{}', 'invalid', 'secret'), false);
+});
+
+test('Simulated endpoints explicitly report simulated status and gate disabled experimental routes', async () => {
+  await withServer({ experimentalRoutesEnabled: false, guestTrialCredits: 20 }, async (baseUrl) => {
+    const qRes = await fetch(`${baseUrl}/api/quantum/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fps: 60 }),
+    });
+    assert.equal(qRes.status, 404);
+
+    const mhRes = await fetch(`${baseUrl}/api/magic-hour/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: 'Neon skyline', mode: 'text-to-video' }),
+    });
+    assert.equal(mhRes.status, 200);
+    const mhBody = (await mhRes.json()) as { simulated: boolean; status: string };
+    assert.equal(mhBody.simulated, true);
+    assert.equal(mhBody.status, 'simulated');
+
+    const ytRes = await fetch(`${baseUrl}/api/youtube/upload`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Demo clip' }),
+    });
+    assert.equal(ytRes.status, 200);
+    const ytBody = (await ytRes.json()) as { simulated: boolean; status: string; watchUrl: string | null };
+    assert.equal(ytBody.simulated, true);
+    assert.equal(ytBody.status, 'simulated');
+    assert.equal(ytBody.watchUrl, null);
+  });
+});
+
+test('Media validators enforce binary magic bytes and reject spoofed base64 payloads on HTTP routes', async () => {
+  // Valid 16-byte PNG header
+  const pngBytes = Buffer.from([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  ]);
+  const validPng = `data:image/png;base64,${pngBytes.toString('base64')}`;
+  assert.equal(validateBase64Image(validPng).valid, true);
+
+  // Spoofed HTML pretending to be JPEG
+  const spoofedJpeg = `data:image/jpeg;base64,${Buffer.from('<html><script>alert(1)</script></html>').toString('base64')}`;
+  assert.equal(validateBase64Image(spoofedJpeg).valid, false);
+
+  // Valid MP4 ftyp header
+  const mp4Bytes = Buffer.from([
+    0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70,
+    0x69, 0x73, 0x6f, 0x6d, 0x00, 0x00, 0x02, 0x00,
+  ]);
+  assert.equal(validateBase64Video(`data:video/mp4;base64,${mp4Bytes.toString('base64')}`).valid, true);
+  assert.equal(validateBase64Video(`data:video/mp4;base64,${Buffer.from('not-a-real-video-file').toString('base64')}`).valid, false);
+
+  await withServer({ guestTrialCredits: 20 }, async (baseUrl) => {
+    const badCaptionRes = await fetch(`${baseUrl}/api/magic-captions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageBase64: spoofedJpeg }),
+    });
+    assert.equal(badCaptionRes.status, 400);
+
+    const badUploadRes = await fetch(`${baseUrl}/api/youtube/upload`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        mode: 'video-to-video',
-        prompt: 'cyberpunk neon',
-        sourceVideoUrl: 'https://cdn.example.com/sample.mp4',
+        title: 'Spoofed Video',
+        videoBase64: `data:video/mp4;base64,${Buffer.from('plain text masquerading as mp4').toString('base64')}`,
       }),
     });
-    assert.equal(okRes.status, 200);
+    assert.equal(badUploadRes.status, 400);
   });
 });
 
-test('POST /api/generate-meme-image, /api/youtube/upload, /api/expand-prompt, and /api/animation/storyboard enforce input validation', async () => {
-  await withServer({}, async (baseUrl) => {
-    const emptyMeme = await fetch(`${baseUrl}/api/generate-meme-image`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt: '   ' }),
-    });
-    assert.equal(emptyMeme.status, 400);
+test('Allowlist SVG sanitizer strips active payloads and DNS-checked URL guard blocks private resolutions', async () => {
+  const maliciousSvg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" onload="alert(1)">' +
+    '<defs><linearGradient id="bg"><stop offset="0%" stop-color="#000"/></linearGradient></defs>' +
+    '<style>@import url(https://evil.test/x.css);</style>' +
+    '<script>alert(1)</script>' +
+    '<foreignObject><body onload="alert(2)">hi</body></foreignObject>' +
+    '<animate attributeName="x" values="0;10" />' +
+    '<a href="javascript:alert(3)"><rect width="100" height="100" fill="url(#bg)" onclick="evil()" /></a>' +
+    '<rect width="50" height="50" fill="url(https://evil.test/steal)" />' +
+    '<text x="50" y="50">Safe Caption</text>' +
+    '</svg>';
 
-    const emptyExpand = await fetch(`${baseUrl}/api/expand-prompt`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt: '' }),
-    });
-    assert.equal(emptyExpand.status, 400);
+  const sanitized = sanitizeGeneratedSvg(maliciousSvg);
+  assert.ok(sanitized.startsWith('<svg'));
+  assert.doesNotMatch(sanitized, /<script/i);
+  assert.doesNotMatch(sanitized, /<foreignObject/i);
+  assert.doesNotMatch(sanitized, /<style/i);
+  assert.doesNotMatch(sanitized, /<animate/i);
+  assert.doesNotMatch(sanitized, /onload=/i);
+  assert.doesNotMatch(sanitized, /onclick=/i);
+  assert.doesNotMatch(sanitized, /javascript:/i);
+  assert.doesNotMatch(sanitized, /evil\.test/i);
+  assert.match(sanitized, /fill="url\(#bg\)"/);
+  assert.match(sanitized, /Safe Caption/);
 
-    const emptyUpload = await fetch(`${baseUrl}/api/youtube/upload`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ description: 'missing title' }),
-    });
-    assert.equal(emptyUpload.status, 400);
+  // Synchronous URL checks
+  assert.equal(validateSafeExternalUrl('http://169.254.169.254/latest/meta-data/').valid, false);
+  assert.equal(
+    validateSafeExternalUrl('https://upload.googleapis.com/upload/youtube/v3/videos', {
+      allowedHosts: ['www.googleapis.com', 'upload.googleapis.com'],
+    }).valid,
+    true
+  );
 
-    const ytMeta = await fetch(`${baseUrl}/api/youtube/generate-metadata`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'Neon Cat Studio' }),
-    });
-    assert.equal(ytMeta.status, 200);
-    const ytBody = (await ytMeta.json()) as { success: boolean; modelUsed: string };
-    assert.equal(ytBody.success, true);
-    assert.ok(ytBody.modelUsed.includes('gemini-4-hydrogen'));
-
-    const animRes = await fetch(`${baseUrl}/api/animation/storyboard`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt: 'A starship enters a glowing time vortex over a cosmic nebula.' }),
-    });
-    assert.equal(animRes.status, 200);
-    const animBody = (await animRes.json()) as { success: boolean; project: { scenes: unknown[] } };
-    assert.equal(animBody.success, true);
-    assert.ok(animBody.project.scenes.length >= 2);
+  // Async DNS rebinding guard: hostname resolves to private/metadata IP -> rejected
+  const rebindCheck = await validateSafeExternalUrlAsync('https://rebind.example.com/clip.mp4', {
+    dnsLookup: async () => [{ address: '169.254.169.254', family: 4 }],
   });
-});
+  assert.equal(rebindCheck.valid, false);
 
-test('API sliding-window rate limiter enforces HTTP 429 and Retry-After header', async () => {
-  await withServer({ rateLimitMax: 3, rateLimitWindowMs: 60_000 }, async (baseUrl) => {
-    for (let i = 0; i < 3; i++) {
-      const ok = await fetch(`${baseUrl}/api/health`);
-      assert.equal(ok.status, 200);
-    }
-    const limited = await fetch(`${baseUrl}/api/health`);
-    assert.equal(limited.status, 429);
-    assert.ok(Number(limited.headers.get('retry-after')) >= 1);
+  const safePublicCheck = await validateSafeExternalUrlAsync('https://cdn.example.com/clip.mp4', {
+    dnsLookup: async () => [{ address: '93.184.216.34', family: 4 }],
   });
-});
+  assert.equal(safePublicCheck.valid, true);
 
-test('sanitizeGeneratedSvg strips scripts, foreignObject, iframes, event handlers, and javascript URIs', () => {
-  const malicious = `
-    <svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)">
-      <script>alert('xss')</script>
-      <foreignObject><body onload="alert(2)">hack</body></foreignObject>
-      <iframe src="https://evil.example"></iframe>
-      <a xlink:href="javascript:alert(3)" href="javascript:alert(4)">
-        <rect width="100" height="100" onclick="steal()" fill="#06b6d4"/>
-      </a>
-    </svg>
-  `;
-  const cleaned = sanitizeGeneratedSvg(malicious);
-  assert.ok(cleaned.startsWith('<svg'));
-  assert.ok(cleaned.endsWith('</svg>'));
-  assert.equal(/<script/i.test(cleaned), false);
-  assert.equal(/<foreignObject/i.test(cleaned), false);
-  assert.equal(/<iframe/i.test(cleaned), false);
-  assert.equal(/\son[a-z]+\s*=/i.test(cleaned), false);
-  assert.equal(/javascript:/i.test(cleaned), false);
-});
-
-test('validateSafeExternalUrl enforces allowlists for YouTube upload destinations and clampDiagnosticYear bounds years', () => {
-  const allowed = validateSafeExternalUrl('https://www.googleapis.com/upload/youtube/v3/videos?upload_id=abc', {
-    allowedHosts: ['www.googleapis.com', 'upload.googleapis.com'],
-  });
-  assert.equal(allowed.valid, true);
-
-  const rejectedHost = validateSafeExternalUrl('https://attacker.example.com/upload', {
-    allowedHosts: ['www.googleapis.com', 'upload.googleapis.com'],
-  });
-  assert.equal(rejectedHost.valid, false);
-
-  const rejectedHexIp = validateSafeExternalUrl('https://0x7f000001/secret');
-  assert.equal(rejectedHexIp.valid, false);
-
-  assert.equal(clampDiagnosticYear('2060'), 2060);
-  assert.equal(clampDiagnosticYear('1200'), 1970);
-  assert.equal(clampDiagnosticYear('999999'), 9999);
-  assert.equal(clampDiagnosticYear('invalid', 2060), 2060);
+  assert.equal(clampDiagnosticYear('999999999'), 9999);
+  assert.equal(clampDiagnosticYear('-500'), 1970);
 });

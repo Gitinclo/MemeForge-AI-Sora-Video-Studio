@@ -2,10 +2,15 @@ import React, { useState, useRef, useEffect, Suspense, lazy } from 'react';
 import { MemeCanvas } from './components/MemeCanvas';
 import { MemeToolbar } from './components/MemeToolbar';
 import { MemeTemplateSelector } from './components/MemeTemplateSelector';
-import { StudioSidebar, STUDIO_NAV_ITEMS, StudioTab } from './components/StudioSidebar';
+import { StudioSidebar, STUDIO_NAV_ITEMS, CORE_STUDIO_TABS, StudioTab } from './components/StudioSidebar';
 import { CloudProjectsDrawer } from './components/CloudProjectsDrawer';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { CloudProjectRecord, useFirebase } from './contexts/FirebaseContext';
+import {
+  CREDITS_UPDATED_EVENT,
+  ServerCreditBalance,
+  fetchServerCreditBalance,
+} from './lib/studioApiClient';
 import { QuantumClipHandoffPayload } from './types/cinemaEngine';
 import { MEME_TEMPLATES } from './data/memeTemplates';
 import { UserSubscription } from './types/subscription';
@@ -93,6 +98,8 @@ export default function App() {
   const { user, cloudProjects, saveProjectToCloud } = useFirebase();
   const [activeTab, setActiveTab] = useState<StudioTab>('meme');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [showExperimentalLabs, setShowExperimentalLabs] = useState(false);
+  const [creditBalance, setCreditBalance] = useState<ServerCreditBalance | null>(null);
   const [isCloudDrawerOpen, setIsCloudDrawerOpen] = useState(false);
   const [quantumScenePrompt, setQuantumScenePrompt] = useState<string>(
     '2060 Quantum temporal vortex cascading through neon spacetime crystals'
@@ -113,24 +120,48 @@ export default function App() {
   }>({ presetId: 'master-timeline', nonce: 0 });
 
   const navigateToTab = (tab: StudioTab) => {
+    if (!CORE_STUDIO_TABS.has(tab)) {
+      setShowExperimentalLabs(true);
+    }
     setActiveTab(tab);
   };
 
-  // User Subscription State (persisted in localStorage, default Free)
-  const [subscription, setSubscription] = useState<UserSubscription>(() => {
-    try {
-      const saved = localStorage.getItem('memeforge_subscription');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {
-      console.error(e);
-    }
-    return {
-      plan: 'free',
-      isActive: true,
-      country: 'IN',
-      priceInr: 0,
-    };
+  // Server-authoritative plan & credits (never trusted from localStorage)
+  const [subscription] = useState<UserSubscription>({
+    plan: 'free',
+    isActive: true,
+    country: 'IN',
+    priceInr: 0,
   });
+
+  const refreshServerCredits = async () => {
+    const balance = await fetchServerCreditBalance();
+    if (balance) {
+      setCreditBalance(balance);
+    }
+  };
+
+  useEffect(() => {
+    void refreshServerCredits();
+    const handleCreditsEvent = (event: Event) => {
+      const detail = (event as CustomEvent<{ creditsRemaining?: number; mode?: 'verified' | 'guest' }>).detail;
+      if (typeof detail?.creditsRemaining === 'number') {
+        setCreditBalance((prev) =>
+          prev
+            ? { ...prev, creditsRemaining: detail.creditsRemaining!, mode: detail.mode || prev.mode }
+            : {
+                mode: detail.mode || 'guest',
+                plan: 'free',
+                creditsRemaining: detail.creditsRemaining!,
+                creditsUsed: 0,
+                billingConfigured: false,
+              }
+        );
+      }
+    };
+    window.addEventListener(CREDITS_UPDATED_EVENT, handleCreditsEvent);
+    return () => window.removeEventListener(CREDITS_UPDATED_EVENT, handleCreditsEvent);
+  }, [user]);
 
   // Active Meme state
   const defaultTemplate = MEME_TEMPLATES[0];
@@ -1049,9 +1080,13 @@ export default function App() {
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
         mobileOpen={isMobileMenuOpen}
         onCloseMobile={() => setIsMobileMenuOpen(false)}
+        showExperimentalLabs={showExperimentalLabs}
+        onToggleExperimentalLabs={() => setShowExperimentalLabs((prev) => !prev)}
         subscription={subscription}
+        creditBalance={creditBalance}
+        onOpenCloudLibrary={() => setIsCloudDrawerOpen(true)}
         onOpenPlans={() => {
-          setSubscriptionModalCategory(subscription.plan === 'company_team' ? 'company' : 'individual');
+          setSubscriptionModalCategory('individual');
           setIsSubscriptionModalOpen(true);
         }}
         onOpenAndroid={() => setIsAndroidModalOpen(true)}
@@ -1086,8 +1121,18 @@ export default function App() {
             </nav>
           </div>
 
-          {/* Right: Cloud Account + Single Contextual Primary Action */}
+          {/* Right: Server Credits + Cloud Account + Single Contextual Primary Action */}
           <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsSubscriptionModalOpen(true)}
+              className="hidden sm:inline-flex min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-800 bg-[#111827] hover:bg-slate-800 text-xs font-medium text-amber-300 items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 tabular-figures"
+              title="Server-enforced AI generation credits"
+            >
+              <Coins className="w-3.5 h-3.5 text-amber-400" />
+              <span>{creditBalance ? `${creditBalance.creditsRemaining} credits` : 'Credits'}</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setIsCloudDrawerOpen(true)}
@@ -1125,6 +1170,20 @@ export default function App() {
 
         {/* Main Studio Viewport */}
         <main className="flex-1 max-w-[1360px] w-full mx-auto p-4 sm:p-6 space-y-6">
+        {!CORE_STUDIO_TABS.has(activeTab) && (
+          <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-200">
+            <span>
+              <strong>Experimental Lab Preview:</strong> This workspace demonstrates UI concepts and simulated telemetry. Switch to <strong>Meme Studio</strong>, <strong>Text-to-Animation</strong>, or <strong>YouTube Studio</strong> for production workflows.
+            </span>
+            <button
+              type="button"
+              onClick={() => setActiveTab('meme')}
+              className="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 font-semibold whitespace-nowrap self-start sm:self-auto transition-colors"
+            >
+              Back to Meme Studio
+            </button>
+          </div>
+        )}
         <Suspense fallback={<WorkspaceLoadingSkeleton />}>
         {/* 2060 TAB 1: QUANTUM-TEMPORAL DIT ENGINE HUB */}
         {activeTab === 'quantum' && (
@@ -1524,14 +1583,11 @@ export default function App() {
             isOpen={isSubscriptionModalOpen}
             onClose={() => setIsSubscriptionModalOpen(false)}
             subscription={subscription}
+            creditBalance={creditBalance}
+            onRefreshCredits={refreshServerCredits}
             initialPlanCategory={subscriptionModalCategory}
-            onUpdateSubscription={(updated) => {
-              setSubscription(updated);
-              try {
-                localStorage.setItem('memeforge_subscription', JSON.stringify(updated));
-              } catch (e) {
-                console.error(e);
-              }
+            onUpdateSubscription={() => {
+              void refreshServerCredits();
             }}
           />
         )}

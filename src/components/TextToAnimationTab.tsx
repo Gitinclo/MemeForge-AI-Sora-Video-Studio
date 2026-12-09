@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { studioApiFetch } from '../lib/studioApiClient';
 import {
   Clapperboard,
   Download,
@@ -238,7 +239,7 @@ export const TextToAnimationTab: React.FC<TextToAnimationTabProps> = ({
     setIsGenerating(true);
 
     try {
-      const response = await fetch('/api/animation/storyboard', {
+      const response = await studioApiFetch('/api/animation/storyboard', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -251,7 +252,8 @@ export const TextToAnimationTab: React.FC<TextToAnimationTabProps> = ({
       });
 
       if (!response.ok) {
-        throw new Error(`Storyboard generator returned ${response.status}`);
+        const errPayload = (await response.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errPayload.error || `Storyboard generator returned ${response.status}`);
       }
 
       const data = (await response.json()) as {

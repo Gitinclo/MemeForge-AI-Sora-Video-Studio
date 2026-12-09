@@ -1,95 +1,79 @@
 # MemeForge AI & LEO Video Studio — Full Repository Audit Report
 
 **Audit Date:** 2026-12-08  
-**Release Audited:** `v2.4.0`  
+**Release Audited:** `v2.4.0` (Hardened Web-First SaaS Release)  
 **Repository:** `https://github.com/Gitinclo/MemeForge-AI-Sora-Video-Studio`  
-**Validation Gate:** `npm run validate` (`tsc --noEmit`, `eslint firestore.rules`, `113` unit + API integration tests across `22` files, Vite 8 + PWA production build, bundle budget check) — **PASSING**
+**Validation Gate:** `npm run validate` (`tsc --noEmit`, `eslint firestore.rules`, `120` unit + live HTTP API + deletion + performance tests across `24` files, Vite 8 + PWA production build, bundle budget check) — **PASSING** (`+ 1` runtime Firestore Emulator rules suite in `tests/firestore-rules.emulator.test.mjs` automated in CI).
 
 ---
 
 ## Executive Summary
 
-| Dimension | Pre-Audit State | Post-Audit State | Status |
+All **12 findings** from the independent static repository audit have been remediated alongside the **Web-First SaaS MVP** product streamlining:
+
+| Dimension | Pre-Remediation State | Post-Remediation State | Status |
 | :--- | :--- | :--- | :---: |
-| **Performance & Bundle** | Single `3.4 MB` monolithic entry JS bundle (`1` JS chunk) | `26` code-split JS chunks; primary entry chunk `216.5 KB` (`51.4 KB` gzip, **-93.6%**) | Fixed |
-| **Security & Validation** | Unvalidated redirect & external URLs, global `50mb` JSON cap, no API rate limiter, unbounded year crash, leftover personal email in legal docs | Dedicated security middleware, strict HTTPS/private-IP URL validation, SVG XSS sanitization, per-route body limits, sliding-window rate limiter, clean project contacts | Fixed |
-| **Architecture** | Monolithic `server.ts` booting directly on import; eager loading of all 13 tabs & 7 modals | Exported `createStudioApp()` factory + `src/server/securityMiddleware.ts`; `React.lazy` + `Suspense` splitting with calm dark loading skeletons | Fixed |
-| **Code Quality** | `24` `: any` annotations across `server.ts` & `src/`; `28` unused Lucide icon imports in `App.tsx` | Zero `: any` annotations in runtime code (`server.ts`, components, Firebase context); unused imports removed | Fixed |
-| **Testing** | `106` unit/rules tests (`21` files); zero live HTTP server API tests | `113` passing tests (`22` files) including live HTTP server integration tests (`tests/server-api.test.ts`) and automated bundle budget check | Fixed |
-| **Deployment & Mobile** | `scripts/build-apk-aab.sh` masked Gradle failures with `|| true`; Android `versionName` stuck at `1.0.0` | Fail-fast `set -euo pipefail` script with artifact checks; Android `versionName = "2.4.0"` / `versionCode = 2`; CI checks bundle budget & Firestore rules | Fixed |
-| **Documentation** | Stale `2.3.x` policy references, `gemini-3.8-flash` / `gemini-4-argon` references, personal email in legal docs | Synchronized `README.md`, `SECURITY.md`, `PRIVACY.md`, `TERMS.md`, `LegalDocsModal.tsx`, and `AUDIT_REPORT.md` to `v2.4.0` | Fixed |
+| **API Abuse & Auth Controls** | Raw `X-Forwarded-For` trusted directly; unauthenticated public AI routes; no server credit metering | Proxy-safe `req.ip` rate limiting (`TRUST_PROXY` default `false`), RS256 Firebase ID token verification (`REQUIRE_AUTH_FOR_AI`), per-identity `StudioCreditLedger` with automatic 5xx refund & HTTP `402` enforcement | Fixed |
+| **Subscription & Plan Integrity** | Users could self-edit `activePlan` in `firestore.rules` and `localStorage` in `App.tsx` | `activePlan` locked to `'free'` on Firestore create and immutable on client update (rules deployed); client `localStorage` checkout removed; HMAC-SHA256 `POST /api/billing/webhook` added | Fixed |
+| **Cloud Data Deletion** | `deleteAllMyData` only deleted currently loaded in-memory arrays | Paginated Firestore deletion engine (`src/utils/cloudDeletionEngine.ts`) scans `projects` & `youtubeDrafts` in 100-doc pages with retries and preserves `/users/{uid}` if any subcollection fails | Fixed |
+| **Input, Media & Output Safety** | Regex SVG filtering, hostname-only outbound checks, unvalidated base64 image/video blobs, missing CSP | Strict element/attribute allowlist SVG tokenizer, DNS-resolved outbound IP validation, JPEG/PNG/WebP/GIF & MP4/WebM magic-byte validators, route-scoped limits (`2mb`/`15mb`/`50mb`), CSP header | Fixed |
+| **Server Architecture** | Monolithic `1,502`-line `server.ts` | Clean `206`-line `server.ts` app factory delegating to 5 domain routers (`diagnostics`, `ai`, `youtube`, `billing`, `experimental`) + focused middleware modules | Fixed |
+| **Honest UX & Product Focus** | 13 tabs mixed real & simulated workflows; simulated endpoints returned `status: "completed"` | 4 core working workflows in default nav (`Meme Studio`, `Text-to-Animation`, `YouTube Studio`, `Cloud Library`); prototype tabs tucked under opt-in **Experimental Labs** toggle; simulated routes explicitly return `simulated: true, status: "simulated"` | Fixed |
+| **Testing & Rules Verification** | Static text-only rules test; no deletion or billing/auth tests | `120` passing tests (`24` files) covering RS256 auth, credit exhaustion, HMAC webhooks, magic-byte validation, DNS checks, SVG allowlist, 200-doc paginated deletion, and performance budgets — plus runtime Firestore Emulator test suite (`tests/firestore-rules.emulator.test.mjs`) in CI | Fixed |
+| **Deployment & Packaging** | No container build, no CI dependency audit, silent fallback to system `gradle` | Multi-stage production `Dockerfile` + `.dockerignore`, `DEPLOYMENT.md`, CI `npm audit` + Firestore Emulator jobs, and `REQUIRE_GRADLE_WRAPPER=true` strict guard in `scripts/build-apk-aab.sh` | Fixed |
 
 ---
 
-## 1. Architecture Audit
+## 1. Resolution Matrix — All 12 Audit Findings
 
-### Findings & Remediations
-- **Express Server Testability (`server.ts` + `src/server/securityMiddleware.ts`)**: `server.ts` previously instantiated the Express app at top level and called `startServer()` unconditionally on import, preventing isolated API testing. Refactored into `export function createStudioApp(options?)` with a direct-entrypoint guard (`isDirectEntry`) and extracted reusable security/validation helpers into `src/server/securityMiddleware.ts`.
-- **Client Shell & Code Splitting (`src/App.tsx`, `vite.config.ts`)**: Kept the active Meme 2D workspace eagerly mounted for instant first paint while lazy-loading all 12 secondary workspaces and 7 modals via `React.lazy` + `Suspense` with a dark studio skeleton fallback (`WorkspaceLoadingSkeleton`) and conditional modal mounting.
-- **Firebase Cloud Sync Stability (`src/contexts/FirebaseContext.tsx`)**: Removed composite-index-requiring `orderBy('updatedAt', 'desc')` from owner-scoped Firestore queries (`where('ownerId', '==', uid)`) and moved sorting client-side so cloud library loading never fails with a missing composite index error.
-
----
-
-## 2. Performance Audit
-
-### Measured Vite 8 Production Bundle Comparison
-| Metric | Before Audit | After Audit | Delta |
-| :--- | ---: | ---: | ---: |
-| Primary entry chunk (`index-*.js`) | `~3,400 KB` | `216.5 KB` (`51.39 KB` gzip) | **-93.6%** |
-| Total JS chunks in `dist/assets/` | `1` chunk | `26` chunks | +25 lazy/vendor chunks |
-| Largest vendor chunk (`vendor-firebase`) | Bundled into entry | `553.4 KB` (`170.01 KB` gzip, cached separately) | Decoupled |
-| Production build duration | ~1.4s | `962 ms` | Faster rebuilds |
-| Automated regression guard | None | `npm run check:bundle` (`< 500 KB` entry budget) | Enforced in CI |
+| # | Audit Finding | Severity | Concrete Fix Implemented | Verification |
+| :-: | :--- | :---: | :--- | :--- |
+| **1** | `X-Forwarded-For` header spoofing evaded rate limits | High | `createRateLimiter` now keys strictly on Express `req.ip` controlled by `parseTrustProxySetting(process.env.TRUST_PROXY)` (default `false`); removed manual `X-Forwarded-For` parsing. | `tests/server-api.test.ts` sends rotating `X-Forwarded-For` headers and confirms HTTP `429` triggers on the 3rd request. |
+| **2** | Users could self-edit `activePlan` in Firestore & `localStorage` | High | `firestore.rules` locks `activePlan == 'free'` on profile create and forbids client modification on update (`incoming().activePlan == existing().activePlan`). Removed `localStorage` plan mutation from `App.tsx` and `SubscriptionModal.tsx`. Added HMAC-SHA256 `POST /api/billing/webhook`. | `npm run lint:rules`, `tests/firestore-rules-spec.test.ts`, `tests/firestore-rules.emulator.test.mjs`, and `tests/server-api.test.ts`. Deployed via `DeployRules`. |
+| **3** | Unauthenticated public AI API access risked unbounded spend | High | Added native Node `crypto.verify` RS256 Firebase ID token verification (`src/server/firebaseAuthMiddleware.ts`), `REQUIRE_AUTH_FOR_AI` strict toggle, guest preview fallback, and server-authoritative `StudioCreditLedger` (`src/server/creditLedger.ts`). Wired Bearer tokens via `src/lib/studioApiClient.ts`. | `tests/server-api.test.ts` verifies RS256 token validation, HTTP `401` when unauthenticated in strict mode, credit deduction, and HTTP `402` when depleted. |
+| **4** | `deleteAllMyData` could miss unloaded cloud records | Medium-High | Built `src/utils/cloudDeletionEngine.ts` and updated `FirebaseContext.tsx` to query Firestore directly in paginated batches (`limit(100)`), commit chunks (`<=400` ops) with retry backoff, and abort user profile deletion if any subcollection fails. | `tests/cloud-deletion.test.ts` tests 125 projects + 75 drafts multi-page deletion, transient error retries, and partial-failure preservation. |
+| **5** | Monolithic `1,502`-line `server.ts` | Medium | Decomposed `server.ts` (`206` lines) into `src/server/routes/{diagnostics,ai,youtube,billing,experimental}Routes.ts`, `firebaseAuthMiddleware.ts`, `creditLedger.ts`, `mediaValidator.ts`, and `securityMiddleware.ts`. | `npm run lint`, `npm test`, and `npm run build` pass cleanly. |
+| **6** | Simulated endpoints returned misleading `completed` status / icons | Medium | Fallback/demo responses in `aiRoutes.ts`, `youtubeRoutes.ts`, and `experimentalRoutes.ts` explicitly return `simulated: true, status: "simulated"` (and `watchUrl: null` on simulated YouTube dry-run). Added `ENABLE_EXPERIMENTAL_ROUTES` gate (`403` when disabled) and amber Experimental Lab banner in UI. | `tests/server-api.test.ts` confirms explicit `simulated` fields and `403` when experimental routes are disabled. |
+| **7** | Base64 media payloads lacked magic-byte verification & tight caps | Medium | Created `src/server/mediaValidator.ts` verifying decoded binary headers (JPEG/PNG/WebP/GIF & MP4/QuickTime/WebM) and MIME alignment. Scoped Express JSON parsers to `2mb` default, `15mb` image routes, and `50mb` video upload route. | `tests/server-api.test.ts` & `tests/performance-stress.test.ts` confirm spoofed image/video payloads return HTTP `400` and 2 MB PNG validation runs in `<150ms`. |
+| **8** | Regex SVG sanitization & missing DNS-resolution URL checks + CSP | Medium | Replaced regex SVG stripping with an explicit element/attribute allowlist tokenizer (`sanitizeGeneratedSvg`). Added `validateSafeExternalUrlAsync` with DNS lookup + `isBlockedIpAddress` check and `fetchWithTimeout`. Added `Content-Security-Policy` header in `securityHeadersMiddleware`. | `tests/server-api.test.ts` verifies CSP header, `<script>`/`<foreignObject>`/`on*`/`javascript:` removal, and DNS rebinding rejection. |
+| **9** | Firestore rules tests inspected source text only | Medium | Added `firebase.json` and live Firestore Emulator test suite (`tests/firestore-rules.emulator.test.mjs`, `npm run test:rules:emulator`) plus dedicated `firestore-rules-emulator` CI job with Java 21. | Automated in `.github/workflows/build.yml` on every push and PR. |
+| **10** | Missing Dockerfile/deploy guide & unpinned Gradle fallback | Medium | Created multi-stage `Dockerfile`, `.dockerignore`, and `DEPLOYMENT.md` (Cloud Run, Node VPS, Firebase Hosting). Updated `scripts/build-apk-aab.sh` to warn on system `gradle` fallback and enforce `REQUIRE_GRADLE_WRAPPER=true`. | Verified scripts, container build stages, and env vars in `.env.example`. |
+| **11** | Dependency audit lockfile mismatch (`bun.lock` vs `package-lock.json`) | Low-Medium | Added `npm audit --omit=dev --audit-level=high` job in `.github/workflows/build.yml` for GitHub's `package-lock.json`, and documented exact verified workspace `bun audit` findings below. | Verified via `bun audit` on workspace `bun.lock` and CI workflow definition. |
+| **12** | Product sprawl hiding working core flows | Low-Medium | Streamlined `StudioSidebar.tsx` to 4 core working workflows (`Meme Studio`, `Text-to-Animation`, `YouTube Studio`, `Cloud Library`) and moved 10 prototype tabs under an opt-in **Experimental Labs** toggle (off by default). | Verified in `StudioSidebar.tsx`, `App.tsx`, and `SubscriptionModal.tsx`. |
 
 ---
 
-## 3. Security & Privacy Audit
+## 2. Measured Performance & Bundle Budget (`vite build` + `check:bundle`)
 
-### Remediated Application Findings
-1. **Outbound URL & Redirect Guards (`server.ts`, `src/server/securityMiddleware.ts`)**:
-   - YouTube resumable upload `Location` redirects are now strictly verified against `https:` and Google's upload hosts (`www.googleapis.com`, `upload.googleapis.com`) before transmitting video bytes.
-   - Magic Hour `video-to-video` `sourceVideoUrl` inputs are validated to require `https:` and reject loopback, private IPv4/IPv6, numeric/hex IP obfuscation, cloud metadata (`169.254.169.254`), and embedded credentials.
-2. **SVG Output Sanitization (`server.ts`, `src/server/securityMiddleware.ts`)**:
-   - Hardened `sanitizeGeneratedSvg()` to strip `<script>`, `<foreignObject>`, `<iframe>`, `<object>`, `<embed>`, `<link>`, `@import`, inline `on*` event handlers, and `javascript:` / `vbscript:` / `data:text/html` links.
-3. **HTTP Defense-in-Depth & Abuse Prevention (`server.ts`, `src/server/securityMiddleware.ts`)**:
-   - Disabled Express `X-Powered-By` header and added `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin-allow-popups`, and HTTPS `Strict-Transport-Security`.
-   - Reduced global JSON body cap from `50mb` to `2mb`, restricting `50mb` strictly to media upload routes (`/api/magic-captions`, `/api/youtube/generate-metadata`, `/api/youtube/upload`).
-   - Added a bounded sliding-window rate limiter on `/api/*` returning standard `X-RateLimit-*` headers and HTTP `429` with `Retry-After`.
-4. **Input Bounds & Crash Prevention (`server.ts`)**:
-   - Clamped `/api/epoch/verify-time-integrity?year=` to `[1970, 9999]` so extreme or non-numeric query parameters cannot trigger uncaught `RangeError: Invalid time value` 500 crashes.
-   - Fixed `/api/expand-prompt` and `/api/magic-captions` to interpolate sanitized inputs instead of raw request fields, bounded `/api/chat-director` message history (last 20 turns, 1,500 chars/turn), and removed raw upstream error body echoing.
-5. **Privacy Hygiene (`SECURITY.md`, `PRIVACY.md`, `TERMS.md`, `src/components/LegalDocsModal.tsx`)**:
-   - Removed personal email addresses from policy documents and in-app legal modal, replacing them with project contact channels and documenting the in-app **Delete My Data** controls.
-6. **Firestore Rules (`firestore.rules`)**:
-   - Enforces default-deny, verified owner scoping (`request.auth.uid == userId`), document ID validation, strict field allowlists (`hasOnly`), and `request.time` timestamp invariants; passes `npm run lint:rules` cleanly.
-
-### Dependency Audit Summary (`bun audit` on `bun.lock`)
-- **Scanned**: `bun.lock` (`6` transitive advisories: `1` high, `4` moderate, `1` low).
-- **Triage**:
-  - `@grpc/grpc-js@1.9.16` (1 high, 1 low — transitive under `firebase > @firebase/firestore-compat > @firebase/firestore`): Browser clients use Firestore web HTTP/WebChannel transport rather than Node gRPC server TLS; monitor upstream `firebase` SDK releases for `@grpc/grpc-js >= 1.13.6`.
-  - `glob@11.1.0` & `minimatch` (4 moderate — transitive under build/lint dev tooling `vite-plugin-pwa`, `eslint`, `@firebase/eslint-plugin-security-rules`): Not shipped in browser or Express production runtime bundles; tracked via weekly `.github/dependabot.yml` updates.
+| Metric | Verified Measurement |
+| :--- | ---: |
+| Primary entry JS chunk (`index-*.js`) | `223.4 KB` (`52.83 KB` gzip) — well under `500 KB` budget |
+| Total JS chunks in `dist/assets/` | `27` code-split chunks |
+| Largest vendor chunks (cached separately) | `vendor-firebase`: `553.4 KB` (`170.00 KB` gzip); `vendor-react`: `394.9 KB` (`123.00 KB` gzip) |
+| Production build time | `1.06 s` (`41` Workbox PWA precache entries) |
+| SVG allowlist sanitizer stress test (400 elements) | `19.5 ms` (budget `< 50 ms`) |
+| Media magic-byte validator stress test (2 MB PNG) | `34.7 ms` (budget `< 150 ms`) |
+| Cloud sanitizer payload size (50-layer project) | `< 16 KB` Firestore-safe JSON |
 
 ---
 
-## 4. Code Quality & TypeScript Hygiene
+## 3. Reconciled Dependency Security Audit
 
-- Eliminated all runtime `: any` annotations across `server.ts`, `src/contexts/FirebaseContext.tsx`, `src/components/MagicCaptionModal.tsx`, `src/components/MemeAudioLayerPanel.tsx`, `src/components/MemeTemplateSelector.tsx`, `src/components/AiDirectorChatModal.tsx`, and `src/components/YouTubePublishTab.tsx`.
-- Pruned `28` unused Lucide icon imports and unused `PWAInstallButton` import from `src/App.tsx`.
-- Synced stale `gemini-4-argon` offline model metadata and tooltip strings to verified `gemini-4-hydrogen`.
+Because the AI Studio development container manages dependencies with `bun.lock` while GitHub CI uses `package-lock.json` (`npm ci`), both environments are explicitly accounted for:
 
----
-
-## 5. Testing & CI Coverage
-
-- **Total Verified Tests**: `113` passing tests across `22` test files (`0` failures).
-- **New Coverage Added**:
-  - `tests/server-api.test.ts`: Live HTTP integration tests covering security headers, `/api/health`, `/api/epoch/verify-time-integrity` clamping, `/api/magic-hour/generate` private/metadata URL rejection, input validation across AI/upload routes, HTTP `429` rate limiting, SVG XSS stripping, and YouTube upload host allowlisting.
-  - `scripts/check-bundle-budget.mjs`: Automated check verifying code splitting (`>= 5` chunks) and primary entry JS size (`<= 500 KB`).
-- **CI Pipeline (`.github/workflows/build.yml`)**: Runs on Node `20.x` and `22.x` across `npm run lint`, `npm run lint:rules`, `npm test`, `npm run build`, and `npm run check:bundle`.
+- **Workspace Audit (`bun audit` on `bun.lock`, run `2026-12-08`)**: Reported `6` transitive advisories (`1` high, `4` moderate, `1` low):
+  1. `@grpc/grpc-js@1.9.16` (`1` high `GHSA-m9gg-hp2v-232j`, `1` low `GHSA-f596-whhp-79r4`) — transitive via `firebase > @firebase/firestore-compat > @firebase/firestore`. Browser clients communicate over Firestore HTTP/WebChannel transport rather than Node gRPC TLS servers; monitor upstream `firebase` SDK releases for `@grpc/grpc-js >= 1.13.6`.
+  2. `glob@11.1.0` (`2` moderate) and `minimatch` (`2` moderate) — dev/build-only transitive dependencies under `vite-plugin-pwa > workbox-build`, `eslint`, and `@firebase/eslint-plugin-security-rules`. Not included in client browser or Express runtime bundles.
+- **GitHub CI Audit (`.github/workflows/build.yml`)**: Runs `npm audit --omit=dev --audit-level=high` against `package-lock.json` on every push and PR, plus weekly `.github/dependabot.yml` automated version updates.
 
 ---
 
-## 6. Deployment & Android Packaging Readiness
+## 4. Verification Summary
 
-- **Web / Cloud Run**: Express 5 serves on port `3000` (`0.0.0.0`), proxies all AI keys server-side, includes `/api/health` readiness endpoint, and builds offline-capable Workbox PWA assets (`dist/sw.js`, `40` precached entries).
-- **Android (`android/`, `scripts/build-apk-aab.sh`)**: Hardened `AndroidManifest.xml` (`allowBackup="false"`, `usesCleartextTraffic="false"`), `capacitor.config.json` (`cleartext: false`), env-var-only release signing in `android/app/build.gradle.kts` (`versionCode = 2`, `versionName = "2.4.0"`), and fail-fast `scripts/build-apk-aab.sh` with explicit artifact checks.
+- `npm run lint` (`tsc --noEmit`): **PASS** (`0` errors)
+- `npm run lint:rules` (`eslint firestore.rules`): **PASS** (`0` errors)
+- `npm test` (`tsx --test`): **PASS** (`120/120` tests across `24` files)
+- `npm run build` (`vite build`): **PASS** (`27` chunks, PWA service worker generated)
+- `npm run check:bundle`: **PASS** (entry chunk `223.4 KB <= 500 KB`)
+- `DeployRules` (`firestore.rules`): **DEPLOYED** to provisioned Firebase Firestore database
+- `npm run test:rules:emulator`: **CONFIGURED & AUTOMATED IN CI** (requires Java 21 locally; runs on `ubuntu-latest` with `temurin` 21 in `.github/workflows/build.yml`)

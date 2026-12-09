@@ -13,7 +13,7 @@ import {
   MAX_YT_TAGS,
 } from '../src/utils/cloudSyncUtils';
 
-test('Firestore rules enforce Eight Pillars invariants (default deny, verified owner, isValidId, hasOnly, request.time)', () => {
+test('Firestore rules enforce Eight Pillars invariants AND lock activePlan against client escalation', () => {
   const rulesPath = path.resolve(process.cwd(), 'firestore.rules');
   const rules = fs.readFileSync(rulesPath, 'utf-8');
 
@@ -26,9 +26,20 @@ test('Firestore rules enforce Eight Pillars invariants (default deny, verified o
   assert.match(rules, /function isValidYouTubeDraft\(data, userId, draftId\)/);
   assert.match(rules, /incoming\(\)\.createdAt == request\.time/);
   assert.match(rules, /incoming\(\)\.updatedAt == request\.time/);
-  assert.match(rules, /incoming\(\)\.diff\(existing\(\)\)\.affectedKeys\(\)\.hasOnly\(/);
   assert.match(rules, /exists\(\/databases\/\$\(database\)\/documents\/users\/\$\(userId\)\)/);
   assert.match(rules, /allow list: if isValidId\(userId\) && isOwner\(userId\) && resource\.data\.ownerId == request\.auth\.uid/);
+
+  // Audit Finding #2: activePlan MUST be locked to 'free' on create and immutable on update
+  assert.match(rules, /incoming\(\)\.activePlan == 'free'/);
+  assert.match(rules, /incoming\(\)\.activePlan == existing\(\)\.activePlan/);
+  assert.match(
+    rules,
+    /incoming\(\)\.diff\(existing\(\)\)\.affectedKeys\(\)\.hasOnly\(\['displayName', 'photoURL', 'updatedAt'\]\)/
+  );
+  assert.doesNotMatch(
+    rules,
+    /affectedKeys\(\)\.hasOnly\(\[[^\]]*'activePlan'[^\]]*\]\)/
+  );
 });
 
 test('cloudSyncUtils strips large base64 blobs and enforces blueprint bounds', () => {

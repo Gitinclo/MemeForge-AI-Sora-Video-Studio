@@ -1,52 +1,41 @@
 # MemeForge AI & LEO Video Studio (v2.4.0)
 
-> **Full-stack AI creative production workstation unifying Meme 2D Studio with Gemini AI Voiceover TTS (`gemini-3.8-flash-lite-tts`), Text-to-Animation Video Synthesis (`gemini-4-hydrogen`), Quantum-Temporal DiT video diffusion, Holographic 3D Spatial Canvas, 32K/1000 FPS Cinema VFX mastering, Unified Crossover Chronicles & 100-Species Cosmic Codex, Firebase Auth & Firestore Cloud Sync with Delete My Data privacy controls, offline-capable PWA (`vite-plugin-pwa`), and hardened Android APK/AAB packaging.**
+> **Web-first AI creative studio unifying Meme 2D Studio with Gemini AI Voiceover TTS (`gemini-3.8-flash-lite-tts`), Text-to-Animation Storyboard & Video Synthesis (`gemini-4-hydrogen`), YouTube SEO & Resumable Upload Studio, and Firebase Auth + Firestore Cloud Sync — backed by an authenticated, credit-metered Express 5 API, offline-capable PWA, Docker deployment, and hardened Android packaging.**
 
 [![Version](https://img.shields.io/badge/Release-v2.4.0-06b6d4?style=for-the-badge)](package.json)
 [![Gemini SDK](https://img.shields.io/badge/Gemini%20SDK-4%20Hydrogen%20%7C%203.1%20Flash%20Lite%20%7C%203.8%20TTS-7c3aed?style=for-the-badge&logo=google)](https://ai.google.dev/)
 [![Stack](https://img.shields.io/badge/Stack-React%2019%20%7C%20Vite%208%20%7C%20Express%205%20%7C%20Firebase%2013-22d3ee?style=for-the-badge)](package.json)
-[![Tests](https://img.shields.io/badge/Tests-113%20Passing%20(22%20Files)-10b981?style=for-the-badge)](#3-run-automated-tests--validation)
-[![PWA & Android](https://img.shields.io/badge/PWA%20%26%20Android-Offline%20Ready%20%7C%20Hardened-f59e0b?style=for-the-badge&logo=android)](#-android-build-instructions)
+[![Tests](https://img.shields.io/badge/Tests-120%20Passing%20(24%20Files%20%2B%20Emulator)-10b981?style=for-the-badge)](#3-run-automated-tests--validation)
+[![Deployment](https://img.shields.io/badge/Deploy-Docker%20%7C%20Cloud%20Run%20%7C%20PWA%20%7C%20Android-f59e0b?style=for-the-badge)](DEPLOYMENT.md)
 
 ---
 
-## Workstation Overview
+## Core Studio Workflows
 
-**MemeForge AI & LEO Video Studio (`v2.4.0`)** organizes all **13 studio workspaces** in a collapsible navigation sidebar (`StudioSidebar.tsx`) with a clean single-row top bar, hybrid local + Firebase cloud sync drawer (`CloudProjectsDrawer.tsx`), and live offline detection (`OfflineIndicator.tsx`):
+The default navigation rail (`StudioSidebar.tsx`) focuses on **4 core working workflows** so creators get straight to production without clutter:
 
-| Sidebar Group | Studio Module | Core Capabilities |
-| :--- | :--- | :--- |
-| **Create** | **Meme 2D** | Multimodal Gemini Vision auto-captioning, draggable typography canvas, Emoji Palette sticker picker, AI Voiceover TTS narration (`gemini-3.8-flash-lite-tts`), synthetic Web Audio SFX & `.webm` export |
-| **Create** | **Text-to-Animation** | Prompt & Chronicle-to-Video storyboard engine (`gemini-4-hydrogen`), 8 procedural canvas motifs, Web Audio chord synth, `.webm` MediaRecorder video export |
-| **Create** | **LEO 8K** | Long-form AI video synthesis up to **100 hours max duration**, VLM dense re-captioner (`gemini-3.1-flash-lite`), Magic Hour 2026 cluster dispatch |
-| **Create** | **Quantum DiT** | Continuous spacetime ODE flow solvers (Dormand-Prince 5, RK4, Euler), 4K–16K synthesis telemetry, non-destructive Cinema VFX layer handoff |
-| **Create** | **Chronicles** | **Unified Master Timeline** (Ages 0–5 & The Loop), **Tiers 1–5 Lore Codex**, **100-Species Cosmic Codex**, 1-click **Animate 5-Age Spine** |
-| **Create** | **AI Directors** | 4 autonomous agents (*Aura Vance*, *Kaelen Thorne*, *Lyra Solis*, *Orion Kross*) collaborating with 1-click camera/lighting cues |
-| **Finish & Publish** | **Cinema VFX** | 32K (32000×32000) @ 1000 FPS NLE workstation, 120 GHz `BigInt` sub-frame timebase, ACES 2.0 AP0, `.cube` 3D LUTs, HDR scopes & 192 kHz Fairlight audio |
-| **Finish & Publish** | **Holo 3D** | 32-layer stratified depth slicing, 6-axis camera orbit lightfield viewport, `.holo` volumetric JSON manifest export |
-| **Finish & Publish** | **YouTube** | Data API v3 resumable video uploader, `gemini-4-hydrogen` viral metadata generator, Google Account sign-in & Firestore cloud draft sync |
-| **Systems & Commerce** | **Team** | Up to 50 RBAC seats, 10 isolated production workspaces, 50 TB AES-256 GCM vault, live queue telemetry & version rollback snapshots |
-| **Systems & Commerce** | **Enterprise B2B** | Corporate B2B production pipelines, custom model builder, telemetry compliance, 18% GST tax invoicing |
-| **Systems & Commerce** | **Market** | Web3 crypto (`ETH`, `SOL`, `MEME`, `USDT`) & Indian UPI dynamic QR template marketplace with audit ledger |
-| **Systems & Commerce** | **Epoch 2060** | Interactive time-travel audit (1970–2100+), Y2038 32-bit rollover immunity verification, IEEE 754 64-bit safe timestamp normalizer |
+| Core Workflow | Capabilities |
+| :--- | :--- |
+| **Meme Studio** | Multimodal Gemini Vision auto-captioning (`gemini-4-hydrogen`), draggable typography canvas, Emoji Palette sticker picker, AI Voiceover TTS narration (`gemini-3.8-flash-lite-tts`), Web Audio SFX & `.webm` video export |
+| **Text-to-Animation** | Prompt & Chronicle-to-Video storyboard engine (`gemini-4-hydrogen`), 8 procedural canvas motifs, Web Audio chord synth, `.webm` MediaRecorder export |
+| **YouTube Studio** | Data API v3 resumable video uploader with client Bearer OAuth token, `gemini-4-hydrogen` viral titles/descriptions/tags generator, and Firestore cloud draft sync |
+| **Cloud Library** | Google Sign-In (`FirebaseContext.tsx`), private Firestore project & draft sync, and paginated **Delete My Data** controls (local, cloud, or full account wipe) |
+
+### Experimental Labs (Opt-In)
+Ten additional R&D and prototype workspaces (**LEO 8K**, **Quantum DiT**, **Chronicles**, **AI Directors**, **Cinema VFX**, **Holo 3D**, **Team**, **Enterprise B2B**, **Market**, and **Epoch 2060**) remain available behind the opt-in **Experimental Labs** toggle in the sidebar (off by default) and display a clear preview banner when active. Server-side experimental routes can also be disabled completely via `ENABLE_EXPERIMENTAL_ROUTES=false`.
 
 ---
 
-## Key Capabilities in v2.4.0
+## Security, Auth & Server-Authoritative Credits
 
-### 1. Hybrid Local Storage + Firebase Auth & Firestore Cloud Sync
-- **Instant Offline Workflow**: Meme canvases, audio layers, and workspace state stay responsive in local browser storage even when offline (`useOnlineStatus.ts` + `OfflineIndicator.tsx`).
-- **Private Cloud Projects & Drafts**: Sign in with Google (`FirebaseContext.tsx`) to save and load Meme Studio projects (`/users/{userId}/projects/{projectId}`) and YouTube metadata drafts (`/users/{userId}/youtubeDrafts/{draftId}`) privately in Firestore. Large base64 blobs are stripped before cloud serialization (`src/utils/cloudSyncUtils.ts`) so documents stay lightweight and fast.
-- **Granular Privacy & Delete My Data**: Inside `CloudProjectsDrawer.tsx`, creators can clear **Local Browser Data**, **Cloud Firestore Data**, or **Delete Everything** with confirmation safeguards.
-- **Hardened Security Rules**: `firestore.rules` enforces default-deny, strict owner scoping (`request.auth.uid == userId`), document ID format checks, exact field whitelists (`hasOnly`), and server-time invariants, validated in CI via `npm run lint:rules` (`@firebase/eslint-plugin-security-rules`).
-
-### 2. Real Gemini AI Workflows & Voiceover Narration
-- **AI Voiceover Narration (`POST /api/audio/tts`)**: Powered by **`gemini-3.8-flash-lite-tts`** (via `@google/genai` `v1beta`), turning punchlines or narration scripts into playable `audio/wav` tracks directly inside `MemeAudioLayerPanel.tsx` for `.webm` video export.
-- **Multimodal Vision, Storyboarding & Co-Director**: Powered by **`gemini-4-hydrogen`** and **`gemini-3.1-flash-lite`** across `/api/magic-captions`, `/api/generate-meme-image`, `/api/chat-director`, `/api/animation/storyboard`, `/api/youtube/generate-metadata`, `/api/director/dialogue`, `/api/expand-prompt`, and `/api/leo/vlm-recaption`, all with deterministic local fallbacks when offline or when `GEMINI_API_KEY` is omitted.
-
-### 3. PWA & Hardened Android Packaging
-- **Installable Offline PWA**: Configured via `vite-plugin-pwa` in `vite.config.ts` with Workbox precaching, Google Fonts runtime caching, `public/manifest.webmanifest` (`short_name: "MemeForge"`), and an accessible in-app install guide modal (`PWAInstallButton.tsx`).
-- **Hardened Android Build**: `android/app/src/main/AndroidManifest.xml` enforces `android:allowBackup="false"` and `android:usesCleartextTraffic="false"`, `capacitor.config.json` enforces `"cleartext": false`, and `android/app/build.gradle.kts` activates release signing strictly from environment variables (`KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) with zero hardcoded fallback passwords.
+- **Firebase ID Token Verification (`src/server/firebaseAuthMiddleware.ts`)**: Express verifies Firebase Google Sign-In RS256 ID tokens natively using Google's public SecureToken X.509 certificates (no service-account private key required). Set `REQUIRE_AUTH_FOR_AI=true` in production to reject anonymous AI requests, or leave `false` for bounded preview guest access.
+- **Server-Authoritative Credit Metering (`src/server/creditLedger.ts`)**: AI generation routes deduct credits on the server, refund automatically on `5xx` upstream failures, return HTTP `402` when depleted, and advertise remaining credits via `X-Studio-Credits-Remaining`.
+- **Immutable Firestore Plans & Billing Webhook (`firestore.rules`, `src/server/routes/billingRoutes.ts`)**: Client profiles are locked to `activePlan == 'free'` on creation and cannot self-escalate plans on update. Production plan upgrades and credit top-ups flow through the HMAC-SHA256-verified `POST /api/billing/webhook` endpoint (`BILLING_WEBHOOK_SECRET`).
+- **Proxy-Safe Rate Limiting & Strict Media/SVG/URL Guards (`src/server/securityMiddleware.ts`, `src/server/mediaValidator.ts`)**:
+  - Sliding-window rate limiting keys on Express `req.ip` controlled by `TRUST_PROXY` (default `false`), preventing `X-Forwarded-For` spoofing.
+  - Base64 image and video uploads validate decoded binary magic bytes (JPEG, PNG, WebP, GIF, MP4/QuickTime, WebM) under route-scoped JSON limits (`2mb` default, `15mb` image routes, `50mb` video upload).
+  - Generated SVGs pass through an explicit element/attribute allowlist tokenizer, outbound URLs pass DNS-resolved private-IP checks, and responses include a Content Security Policy (CSP) header.
+- **Complete Paginated Cloud Deletion (`src/utils/cloudDeletionEngine.ts`)**: **Delete My Data** pages directly through Firestore `projects` and `youtubeDrafts` subcollections in batches with retry backoff and preserves `/users/{uid}` if any subcollection deletion fails.
 
 ---
 
@@ -55,6 +44,7 @@
 ### Prerequisites
 - **[Node.js](https://nodejs.org/)**: `v20.0.0+` (CI verified on `20.x` & `22.x`)
 - **npm**: `v9.0.0+`
+- *(Optional)* **Java 21+** & `firebase-tools` for running local Firestore Emulator rules tests (`npm run test:rules:emulator`)
 
 ### 1. Installation
 ```bash
@@ -70,131 +60,106 @@ cp .env.example .env
 
 | Variable | Required | Description | Example / Dummy Format |
 | :--- | :---: | :--- | :--- |
-| `GEMINI_API_KEY` | Optional | Server-side Google GenAI SDK key (deterministic local fallbacks activate if omitted) | `your-gemini-api-key` |
-| `MAGIC_HOUR_API_KEY` | Optional | Optional Magic Hour 2026 video cluster API key | `your-magic-hour-key` |
+| `GEMINI_API_KEY` | Optional | Server-side Google GenAI SDK key (explicitly labeled simulated fallbacks activate if omitted) | `your-gemini-api-key` |
+| `MAGIC_HOUR_API_KEY` | Optional | Optional Magic Hour video cluster API key | `your-magic-hour-key` |
+| `REQUIRE_AUTH_FOR_AI` | Recommended (Prod) | Set `true` to require verified Firebase Google Sign-In for all AI routes | `true` |
+| `TRUST_PROXY` | Proxy/Cloud Run | Express `trust proxy` setting (`false`, `1`, `loopback`) for accurate rate-limit IPs | `1` |
+| `BILLING_WEBHOOK_SECRET` | Billing only | HMAC-SHA256 secret verifying `POST /api/billing/webhook` | `whsec_change_me` |
+| `ENABLE_EXPERIMENTAL_ROUTES` | Optional | Set `false` to disable prototype API endpoints (`403`) in production | `true` |
 | `PORT` | Optional | Express 5 + Vite 8 server port (defaults to `3000`) | `3000` |
 | `NODE_ENV` | Optional | Runtime environment (`development` or `production`) | `development` |
-| `APP_URL` | Optional | Public origin URL for full-stack server links | `http://localhost:3000` |
-| `KEYSTORE_PATH` | Release APK/AAB only | Path to local Android release `.jks` keystore | `/path/to/release.jks` |
-| `STORE_PASSWORD` | Release APK/AAB only | Android keystore store password | `change-me-store-pass` |
-| `KEY_ALIAS` | Release APK/AAB only | Android signing key alias | `memeforge-release` |
-| `KEY_PASSWORD` | Release APK/AAB only | Android signing key password | `change-me-key-pass` |
+| `APP_URL` | Optional | Public origin URL for server metadata & CORS/links | `http://localhost:3000` |
+| `KEYSTORE_PATH` / `STORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD` | Release APK/AAB only | Android release signing credentials (never committed) | `/path/to/release.jks` |
 
 ### 3. Run Automated Tests & Validation
 ```bash
-# Run TypeScript check, Firestore rules lint, all 113 tests (unit + API), Vite build, and bundle budget check:
+# Run TypeScript check, Firestore rules lint, all 120 tests (24 files), Vite build, and bundle budget check:
 npm run validate
 
-# Or run individually:
-npm run lint          # tsc --noEmit
-npm run lint:rules    # eslint firestore.rules
-npm test              # 113 tests across 22 test files via tsx --test
-npm run build         # Vite 8 + VitePWA code-split production bundle
-npm run check:bundle  # Verifies <= 500 KB primary entry JS chunk & multi-chunk splitting
+# Run individual checks:
+npm run lint                  # tsc --noEmit
+npm run lint:rules            # eslint firestore.rules
+npm test                      # 120 tests across 24 files (unit, API security, deletion, performance)
+npm run test:rules:emulator   # Runtime Firestore Emulator authorization tests (requires Java 21)
+npm run build                 # Vite 8 + VitePWA code-split production bundle
+npm run check:bundle          # Verifies <= 500 KB primary entry JS chunk & multi-chunk splitting
 ```
 
 ### 4. Start the Full-Stack Development Server
 ```bash
 npm run dev
 ```
-Open [http://localhost:3000](http://localhost:3000) in your browser and verify server health anytime via:
+Open [http://localhost:3000](http://localhost:3000) and verify health & security posture via:
 ```bash
 curl http://localhost:3000/api/health
 ```
 
 ---
 
-## Android Build Instructions
+## Production Deployment & Mobile Packaging
 
-```bash
-# 1. Build production web + PWA assets
-npm run build
-
-# 2. Sync assets to Capacitor Android project
-npx cap sync android
-
-# 3A. Build Debug APK (.apk) for ADB sideloading
-cd android && ./gradlew assembleDebug
-adb install android/app/build/outputs/apk/debug/app-debug.apk
-
-# 3B. Build signed Release App Bundle (.aab) (requires KEYSTORE_PATH, STORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD)
-cd android && ./gradlew bundleRelease
-```
+- **Docker / Cloud Run / VPS**: See **[DEPLOYMENT.md](DEPLOYMENT.md)** for multi-stage `Dockerfile` build instructions, Cloud Run deployment commands, `TRUST_PROXY` / `REQUIRE_AUTH_FOR_AI` hardening, and billing webhook configuration.
+- **Android APK & AAB**:
+  ```bash
+  # Optional strict reproducibility flag requiring committed android/gradlew:
+  REQUIRE_GRADLE_WRAPPER=true ./scripts/build-apk-aab.sh
+  ```
 
 ---
 
-## Backend API Reference (Express 5 + `@google/genai` v3.3.0)
+## Backend API Reference (Modular Express 5 Routers)
 
-All AI keys stay strictly server-side behind Express 5 `/api/*` endpoints (`15` registered routes in `src/utils/studioHealth.ts`):
-
-| Route | Method | Engine / Model | Purpose |
-| :--- | :---: | :--- | :--- |
-| `/api/health` | `GET` | `studioHealth` | Live server health, `v2.4.0` capabilities, Gemini status, Epoch 2060 check |
-| `/api/epoch/verify-time-integrity` | `GET` | IEEE 754 Validator | Y2038 / Y2060 64-bit time integrity audit |
-| `/api/architecture/06-11-2026` | `GET` | `2026.11.06-stable` | Hardware accelerator catalog & architecture baseline |
-| `/api/magic-captions` | `POST` | `gemini-4-hydrogen` | Multimodal meme image analysis returning 5 structured comedy captions |
-| `/api/generate-meme-image` | `POST` | `gemini-4-hydrogen` | Custom sanitized SVG meme background scene synthesis with local fallback |
-| `/api/audio/tts` | `POST` | `gemini-3.8-flash-lite-tts` | Playable WAV voiceover narration synthesis (`v1beta` audio response) |
-| `/api/chat-director` | `POST` | `gemini-4-hydrogen` | Comedy co-director chat (`ThinkingLevel.HIGH` optional) |
-| `/api/expand-prompt` | `POST` | `gemini-3.1-flash-lite` | Low-latency cinematic prompt enhancement |
-| `/api/leo/vlm-recaption` | `POST` | `gemini-3.1-flash-lite` | Dense VLM optics & lighting re-captioning for LEO video studio |
-| `/api/youtube/generate-metadata` | `POST` | `gemini-4-hydrogen` | High-CTR YouTube titles, descriptions, tags & virality analysis |
-| `/api/youtube/upload` | `POST` | YouTube Data API v3 | Resumable upload with client Bearer OAuth token |
-| `/api/magic-hour/generate` | `POST` | Magic Hour / Sora Compat | 2026 cluster video dispatch (`MAGIC_HOUR_API_KEY` optional) |
-| `/api/quantum/generate` | `POST` | `q-dit-2060-ultra` | Quantum-temporal DiT render simulation & spacetime token telemetry |
-| `/api/director/dialogue` | `POST` | `gemini-4-hydrogen` | 4-agent virtual production crew dialogue with 3D viewport actions |
-| `/api/animation/storyboard` | `POST` | `gemini-4-hydrogen` | Text-to-Animation multi-scene storyboard generation with local fallback |
+| Router Module | Endpoints | Purpose |
+| :--- | :--- | :--- |
+| `src/server/routes/diagnosticsRoutes.ts` | `GET /api/health`, `GET /api/epoch/verify-time-integrity`, `GET /api/architecture/06-11-2026` | Server health, security posture, Epoch 2060 validator, architecture metadata |
+| `src/server/routes/aiRoutes.ts` | `POST /api/magic-captions`, `/api/generate-meme-image`, `/api/audio/tts`, `/api/chat-director`, `/api/expand-prompt`, `/api/animation/storyboard` | Authenticated, credit-metered Gemini AI workflows (`gemini-4-hydrogen`, `gemini-3.1-flash-lite`, `gemini-3.8-flash-lite-tts`) |
+| `src/server/routes/youtubeRoutes.ts` | `POST /api/youtube/generate-metadata`, `POST /api/youtube/upload` | Viral YouTube metadata generation & validated resumable Data API v3 upload |
+| `src/server/routes/billingRoutes.ts` | `GET /api/account/credits`, `POST /api/billing/webhook` | Server-authoritative credit balance lookup & HMAC-SHA256 billing webhook |
+| `src/server/routes/experimentalRoutes.ts` | `POST /api/leo/vlm-recaption`, `/api/magic-hour/generate`, `/api/quantum/generate`, `/api/director/dialogue` | Opt-in Experimental Labs endpoints gated by `ENABLE_EXPERIMENTAL_ROUTES` |
 
 ---
 
 ## Project Directory Structure
 
 ```text
-├── .github/workflows/build.yml        # CI matrix (Node 20.x & 22.x): lint, lint:rules, 113 tests, build, bundle budget
-├── AUDIT_REPORT.md                    # Full 7-dimension repository audit report with verified before/after metrics
-├── android/                           # Hardened Capacitor native Android Gradle project (v2.4.0)
-├── eslint.config.mjs                  # ESLint security-rules config for firestore.rules
-├── firebase-applet-config.json        # Provisioned Firebase web SDK & Firestore database config
-├── firebase-blueprint.json            # Firestore data schema & collection structure blueprint
-├── firestore.rules                    # Deployed Eight Pillars Firestore security rules
-├── public/                            # PWA icons, manifest.webmanifest & Chronicles lore asset
-├── scripts/                           # Hardened APK/AAB build script, bundle budget check & PWA icon generator
+├── .github/workflows/build.yml        # CI: Node 20/22 validate, npm audit, & Java 21 Firestore Emulator rules job
+├── AUDIT_REPORT.md                    # Full audit report documenting all 12 resolved findings & verified metrics
+├── DEPLOYMENT.md                      # Production Docker, Cloud Run, proxy, webhook & Firebase rules deploy guide
+├── Dockerfile                         # Hardened multi-stage production container (non-root user, port 3000)
+├── android/                           # Hardened Capacitor Android project (v2.4.0)
+├── firebase.json                      # Local & CI Firestore Emulator configuration
+├── firebase-blueprint.json            # Firestore data schema & collection blueprint
+├── firestore.rules                    # Deployed security rules with immutable activePlan protection
+├── scripts/                           # Fail-fast APK/AAB build script, bundle budget check & PWA icon generator
 ├── tests/
-│   ├── firestore-rules-spec.test.ts   # Firestore rules invariants & cloudSyncUtils unit tests
+│   ├── cloud-deletion.test.ts         # Paginated deletion, retry backoff & partial-failure preservation tests
+│   ├── firestore-rules-spec.test.ts   # Static rules invariants & cloudSyncUtils tests
+│   ├── firestore-rules.emulator.test.mjs # Live Firestore Emulator authorization test suite
 │   ├── meme-logic.test.ts             # Word wrap, mood filter & Web3/UPI wallet tests
-│   └── server-api.test.ts             # Live Express 5 HTTP integration, security header, URL & rate-limit tests
+│   ├── performance-stress.test.ts     # SVG allowlist, 2MB magic-byte & 50-layer cloud payload benchmarks
+│   └── server-api.test.ts             # Live HTTP tests: CSP, rate limit, RS256 auth, credits, webhooks & validators
 ├── src/
-│   ├── components/                    # Modular studio tabs (lazy-loaded), sidebar, CloudProjectsDrawer, OfflineIndicator & ErrorBoundary
-│   │   ├── StudioSidebar.tsx          # Collapsible 248px studio navigation rail
-│   │   ├── CloudProjectsDrawer.tsx    # Google Sign-In, cloud projects/drafts sync & Delete My Data
-│   │   ├── OfflineIndicator.tsx       # Live offline status banner
-│   │   ├── ErrorBoundary.tsx          # Resilient React error boundary with recovery controls
-│   │   ├── MemeAudioLayerPanel.tsx    # Synth SFX + live Gemini 3.8 TTS voiceover generator
-│   │   ├── YouTubePublishTab.tsx      # YouTube Data API v3 publisher, Gemini 4 Hydrogen SEO & Cloud Drafts
-│   │   └── ...                        # TextToAnimationTab, CinemaVfxEditorTab, QuantumEngineHubTab, etc.
-│   ├── contexts/
-│   │   └── FirebaseContext.tsx        # Firebase Auth (Google) + Firestore CRUD & Delete My Data provider
-│   ├── data/                          # Templates, emoji catalog, unified timeline & 100-species codex + tests
-│   ├── hooks/
-│   │   ├── useOnlineStatus.ts         # Browser online/offline status listener
-│   │   └── usePWAInstall.ts           # BeforeInstallPrompt & standalone install state hook
+│   ├── components/                    # Streamlined core workspaces, opt-in Experimental Labs & SubscriptionModal
+│   ├── contexts/FirebaseContext.tsx   # Google Auth, Firestore CRUD & paginated Delete My Data provider
 │   ├── lib/
-│   │   └── firebase.ts                # Firebase App, Auth, Firestore initialization & structured error helper
+│   │   ├── firebase.ts                # Firebase App, Auth & Firestore initialization
+│   │   └── studioApiClient.ts         # Authenticated fetch helper attaching Firebase ID tokens & credit sync
 │   ├── server/
-│   │   └── securityMiddleware.ts      # Security headers, URL/SVG/year validators & sliding-window rate limiter
-│   ├── types/                         # TypeScript models (meme, subscription, cinemaEngine, future2060, b2bEnterprise, etc.)
-│   ├── utils/                         # Renderers, ODE math, audio PCM, cloudSyncUtils, studioHealth & unit tests
-│   ├── App.tsx                        # Sidebar + top-bar shell with React.lazy code-splitting across 13 workspaces
-│   └── main.tsx                       # React 19 root mount wrapped in ErrorBoundary & FirebaseProvider
-├── server.ts                          # Express 5 app factory (createStudioApp) proxying GenAI SDK & Vite 8 middleware
-├── vite.config.ts                     # Vite 8 + React + Tailwind v4 + Rollup manualChunks + VitePWA configuration
-└── package.json                       # v2.4.0 dependencies & scripts (lint, lint:rules, test, build, check:bundle, validate)
+│   │   ├── creditLedger.ts            # Per-identity credit metering, 5xx refund & HMAC webhook verification
+│   │   ├── firebaseAuthMiddleware.ts  # Native RS256 Firebase ID token verification & preview guest fallback
+│   │   ├── mediaValidator.ts          # Binary magic-byte validators for base64 image & video uploads
+│   │   ├── securityMiddleware.ts      # Proxy-safe rate limiter, CSP headers, allowlist SVG sanitizer & DNS URL guard
+│   │   └── routes/                    # Modular Express routers (diagnostics, ai, youtube, billing, experimental)
+│   └── utils/
+│       ├── cloudDeletionEngine.ts     # Paginated batch deletion engine for Firestore subcollections
+│       └── ...                        # Renderers, audio PCM, cloudSyncUtils, studioHealth & unit tests
+└── server.ts                          # Clean 206-line Express 5 app factory (createStudioApp) + Vite middleware
 ```
 
 ---
 
 ## Security, Legal & Licensing
 
-- **[Full Audit Report (AUDIT_REPORT.md)](AUDIT_REPORT.md)** · **[Security Policy (SECURITY.md)](SECURITY.md)** · **[Privacy Policy (PRIVACY.md)](PRIVACY.md)** · **[Terms of Service (TERMS.md)](TERMS.md)** · **[Apache License 2.0 (LICENSE)](LICENSE)**
+- **[Full Audit Report (AUDIT_REPORT.md)](AUDIT_REPORT.md)** · **[Deployment Guide (DEPLOYMENT.md)](DEPLOYMENT.md)** · **[Security Policy (SECURITY.md)](SECURITY.md)** · **[Privacy Policy (PRIVACY.md)](PRIVACY.md)** · **[Terms of Service (TERMS.md)](TERMS.md)** · **[Apache License 2.0 (LICENSE)](LICENSE)**
 
 Licensed under **Apache License, Version 2.0**.

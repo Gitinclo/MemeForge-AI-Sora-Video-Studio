@@ -20,3 +20,5 @@
 10. **Oversized String / Resource Poisoning** (`title.size() > 120` or `summary.size() > 400`) → `PERMISSION_DENIED`
 11. **Unbounded / Wrong-Type Array** (`tags.size() > 10` on projects or `tags: [123]` non-string element) → `PERMISSION_DENIED`
 12. **Invalid Enum Value** (`kind: "malware"` or `privacyStatus: "leaked"`) → `PERMISSION_DENIED`
+13. **Plan Self-Escalation on Create** (`activePlan: "company_team"` on `/users/u1` create) → `PERMISSION_DENIED`
+14. **Plan Self-Upgrade on Update** (changing `activePlan` from `"free"` to `"india_pro"` or `"company_team"` on `/users/u1` update) → `PERMISSION_DENIED`

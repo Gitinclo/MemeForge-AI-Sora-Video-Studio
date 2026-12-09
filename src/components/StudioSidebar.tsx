@@ -12,16 +12,21 @@ import {
   ShieldCheck,
   Briefcase,
   ShoppingBag,
-  Crown,
+  Coins,
   Smartphone,
   MessageSquare,
   Server,
   X,
   PanelLeftClose,
   PanelLeftOpen,
+  Cloud,
+  FlaskConical,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
 import { UserSubscription } from '../types/subscription';
+import type { ServerCreditBalance } from '../lib/studioApiClient';
 
 export type StudioTab =
   | 'quantum'
@@ -41,31 +46,30 @@ export type StudioTab =
 export interface StudioNavItem {
   id: StudioTab;
   label: string;
-  group: 'create' | 'publish' | 'systems';
+  tier: 'core' | 'labs';
   icon: React.ComponentType<{ className?: string }>;
 }
 
-export const STUDIO_NAV_ITEMS: StudioNavItem[] = [
-  { id: 'meme', label: 'Meme 2D', group: 'create', icon: Sparkles },
-  { id: 'animation', label: 'Text-to-Animation', group: 'create', icon: Clapperboard },
-  { id: 'quantum', label: 'Quantum DiT', group: 'create', icon: Cpu },
-  { id: 'leo', label: 'LEO 8K', group: 'create', icon: Film },
-  { id: 'chronicles', label: 'Chronicles', group: 'create', icon: BookOpen },
-  { id: 'director', label: 'AI Directors', group: 'create', icon: Users },
-  { id: 'cinema', label: 'Cinema VFX', group: 'publish', icon: Boxes },
-  { id: 'holo', label: 'Holo 3D', group: 'publish', icon: Box },
-  { id: 'youtube', label: 'YouTube', group: 'publish', icon: Youtube },
-  { id: 'team', label: 'Team Hub', group: 'publish', icon: Users },
-  { id: 'market', label: 'Marketplace', group: 'systems', icon: ShoppingBag },
-  { id: 'enterprise', label: 'Enterprise B2B', group: 'systems', icon: Briefcase },
-  { id: 'epoch', label: 'Epoch 2060', group: 'systems', icon: ShieldCheck },
-];
+export const CORE_STUDIO_TABS: ReadonlySet<StudioTab> = new Set(['meme', 'animation', 'youtube']);
 
-const GROUP_LABELS: Record<'create' | 'publish' | 'systems', string> = {
-  create: 'Create',
-  publish: 'Finish & Publish',
-  systems: 'Systems & Commerce',
-};
+export const STUDIO_NAV_ITEMS: StudioNavItem[] = [
+  // Core Web-First MLP workflows
+  { id: 'meme', label: 'Meme Studio', tier: 'core', icon: Sparkles },
+  { id: 'animation', label: 'Text-to-Animation', tier: 'core', icon: Clapperboard },
+  { id: 'youtube', label: 'YouTube Studio', tier: 'core', icon: Youtube },
+
+  // Opt-In Experimental Labs (Interactive UI Prototypes)
+  { id: 'cinema', label: 'Cinema VFX', tier: 'labs', icon: Boxes },
+  { id: 'leo', label: 'LEO 8K', tier: 'labs', icon: Film },
+  { id: 'director', label: 'AI Directors', tier: 'labs', icon: Users },
+  { id: 'chronicles', label: 'Chronicles', tier: 'labs', icon: BookOpen },
+  { id: 'holo', label: 'Holo 3D', tier: 'labs', icon: Box },
+  { id: 'quantum', label: 'Quantum DiT', tier: 'labs', icon: Cpu },
+  { id: 'team', label: 'Team Hub', tier: 'labs', icon: Users },
+  { id: 'market', label: 'Marketplace', tier: 'labs', icon: ShoppingBag },
+  { id: 'enterprise', label: 'Enterprise B2B', tier: 'labs', icon: Briefcase },
+  { id: 'epoch', label: 'Epoch 2060', tier: 'labs', icon: ShieldCheck },
+];
 
 interface StudioSidebarProps {
   activeTab: StudioTab;
@@ -74,7 +78,11 @@ interface StudioSidebarProps {
   onToggleCollapse: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  showExperimentalLabs: boolean;
+  onToggleExperimentalLabs: () => void;
   subscription: UserSubscription;
+  creditBalance: ServerCreditBalance | null;
+  onOpenCloudLibrary: () => void;
   onOpenPlans: () => void;
   onOpenAndroid: () => void;
   onOpenDirectorChat: () => void;
@@ -88,17 +96,23 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   onToggleCollapse,
   mobileOpen,
   onCloseMobile,
-  subscription,
+  showExperimentalLabs,
+  onToggleExperimentalLabs,
+  creditBalance,
+  onOpenCloudLibrary,
   onOpenPlans,
   onOpenAndroid,
   onOpenDirectorChat,
   onOpenArchitecture,
 }) => {
-  const planLabel =
-    subscription.isActive && subscription.plan === 'company_team'
-      ? 'Team Plan'
-      : subscription.isActive && subscription.plan === 'india_pro'
-      ? 'Creator Pro'
+  const coreItems = STUDIO_NAV_ITEMS.filter((i) => i.tier === 'core');
+  const labItems = STUDIO_NAV_ITEMS.filter((i) => i.tier === 'labs');
+
+  const serverPlanLabel =
+    creditBalance?.plan === 'pro'
+      ? 'Pro Plan'
+      : creditBalance?.plan === 'starter'
+      ? 'Starter Plan'
       : 'Free Plan';
 
   const renderNavContent = (isCompact: boolean) => (
@@ -138,18 +152,86 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
         </button>
       </div>
 
-      {/* Grouped Navigation */}
+      {/* Focused Core Navigation + Opt-In Labs */}
       <nav aria-label="Studio modules" className="flex-1 overflow-y-auto px-2.5 py-4 space-y-5">
-        {(['create', 'publish', 'systems'] as const).map((groupKey) => {
-          const items = STUDIO_NAV_ITEMS.filter((i) => i.group === groupKey);
-          return (
-            <div key={groupKey} className="space-y-1">
+        <div className="space-y-1">
+          {!isCompact && (
+            <div className="px-2.5 pb-1 text-[11px] font-medium text-slate-500">
+              Core Studio
+            </div>
+          )}
+          {coreItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  onSelectTab(item.id);
+                  onCloseMobile();
+                }}
+                title={isCompact ? item.label : undefined}
+                className={`w-full min-h-[40px] px-2.5 py-2 rounded-lg text-xs font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap ${
+                  isCompact ? 'justify-center' : 'justify-start'
+                } ${
+                  isActive
+                    ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-800/60 border border-transparent'
+                }`}
+              >
+                <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-cyan-400' : 'text-slate-400'}`} />
+                {!isCompact && <span className="truncate">{item.label}</span>}
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={() => {
+              onOpenCloudLibrary();
+              onCloseMobile();
+            }}
+            title={isCompact ? 'Cloud Library' : undefined}
+            className={`w-full min-h-[40px] px-2.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/60 border border-transparent flex items-center gap-2.5 transition-colors whitespace-nowrap ${
+              isCompact ? 'justify-center' : 'justify-start'
+            }`}
+          >
+            <Cloud className="w-4 h-4 shrink-0 text-slate-400" />
+            {!isCompact && <span className="truncate">Cloud Library</span>}
+          </button>
+        </div>
+
+        {/* Opt-In Experimental Labs Drawer */}
+        <div className="pt-2 border-t border-slate-800/70 space-y-1">
+          <button
+            type="button"
+            onClick={onToggleExperimentalLabs}
+            title={isCompact ? 'Toggle Experimental Labs' : undefined}
+            className={`w-full min-h-[36px] px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-slate-400 hover:text-amber-300 hover:bg-slate-800/50 flex items-center gap-2 transition-colors ${
+              isCompact ? 'justify-center' : 'justify-between'
+            }`}
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              <FlaskConical className="w-3.5 h-3.5 text-amber-400/80 shrink-0" />
+              {!isCompact && <span className="truncate">Experimental Labs</span>}
+            </span>
+            {!isCompact &&
+              (showExperimentalLabs ? (
+                <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+              ))}
+          </button>
+
+          {showExperimentalLabs && (
+            <div className="space-y-1 pt-1">
               {!isCompact && (
-                <div className="px-2.5 pb-1 text-[11px] font-medium text-slate-500">
-                  {GROUP_LABELS[groupKey]}
-                </div>
+                <p className="px-2.5 pb-1 text-[10px] text-amber-300/70 leading-snug">
+                  Interactive UI prototypes — simulated outputs.
+                </p>
               )}
-              {items.map((item) => {
+              {labItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeTab === item.id;
                 return (
@@ -160,23 +242,28 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
                       onSelectTab(item.id);
                       onCloseMobile();
                     }}
-                    title={isCompact ? item.label : undefined}
-                    className={`w-full min-h-[40px] px-2.5 py-2 rounded-lg text-xs font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap ${
-                      isCompact ? 'justify-center' : 'justify-start'
+                    title={isCompact ? `${item.label} (Preview)` : undefined}
+                    className={`w-full min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap ${
+                      isCompact ? 'justify-center' : 'justify-between'
                     } ${
                       isActive
-                        ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30'
+                        ? 'bg-amber-500/15 text-amber-200 border border-amber-500/30'
                         : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent'
                     }`}
                   >
-                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-cyan-400' : 'text-slate-500'}`} />
-                    {!isCompact && <span className="truncate">{item.label}</span>}
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <Icon className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-amber-300' : 'text-slate-500'}`} />
+                      {!isCompact && <span className="truncate">{item.label}</span>}
+                    </span>
+                    {!isCompact && (
+                      <span className="text-[9px] font-semibold uppercase text-amber-400/80">Lab</span>
+                    )}
                   </button>
                 );
               })}
             </div>
-          );
-        })}
+          )}
+        </div>
       </nav>
 
       {/* Studio Utilities Footer */}
@@ -197,35 +284,39 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
           {!isCompact && <span>AI Director Chat</span>}
         </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            onOpenAndroid();
-            onCloseMobile();
-          }}
-          title={isCompact ? 'Export Android APK/AAB' : undefined}
-          className={`w-full min-h-[38px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-2.5 transition-colors whitespace-nowrap ${
-            isCompact ? 'justify-center' : ''
-          }`}
-        >
-          <Smartphone className="w-4 h-4 text-slate-400 shrink-0" />
-          {!isCompact && <span>Android APK / AAB</span>}
-        </button>
+        {showExperimentalLabs && (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                onOpenAndroid();
+                onCloseMobile();
+              }}
+              title={isCompact ? 'Export Android APK/AAB' : undefined}
+              className={`w-full min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 flex items-center gap-2.5 transition-colors whitespace-nowrap ${
+                isCompact ? 'justify-center' : ''
+              }`}
+            >
+              <Smartphone className="w-4 h-4 text-slate-500 shrink-0" />
+              {!isCompact && <span>Android Wrapper</span>}
+            </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            onOpenArchitecture();
-            onCloseMobile();
-          }}
-          title={isCompact ? 'Hardware & Architecture Specs' : undefined}
-          className={`w-full min-h-[38px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-2.5 transition-colors whitespace-nowrap ${
-            isCompact ? 'justify-center' : ''
-          }`}
-        >
-          <Server className="w-4 h-4 text-slate-400 shrink-0" />
-          {!isCompact && <span>Hardware Specs</span>}
-        </button>
+            <button
+              type="button"
+              onClick={() => {
+                onOpenArchitecture();
+                onCloseMobile();
+              }}
+              title={isCompact ? 'Hardware & Architecture Specs' : undefined}
+              className={`w-full min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 flex items-center gap-2.5 transition-colors whitespace-nowrap ${
+                isCompact ? 'justify-center' : ''
+              }`}
+            >
+              <Server className="w-4 h-4 text-slate-500 shrink-0" />
+              {!isCompact && <span>Hardware Specs</span>}
+            </button>
+          </>
+        )}
 
         <button
           type="button"
@@ -233,16 +324,20 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
             onOpenPlans();
             onCloseMobile();
           }}
-          title={isCompact ? planLabel : undefined}
+          title={isCompact ? `${serverPlanLabel} · Credits` : undefined}
           className={`w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-800 bg-slate-900/80 hover:bg-slate-800 text-xs font-medium text-amber-300 flex items-center gap-2.5 transition-colors whitespace-nowrap ${
             isCompact ? 'justify-center' : 'justify-between'
           }`}
         >
           <span className="flex items-center gap-2 min-w-0">
-            <Crown className="w-4 h-4 text-amber-400 shrink-0" />
-            {!isCompact && <span className="truncate">{planLabel}</span>}
+            <Coins className="w-4 h-4 text-amber-400 shrink-0" />
+            {!isCompact && <span className="truncate">{serverPlanLabel}</span>}
           </span>
-          {!isCompact && <span className="text-[11px] text-slate-400">Upgrade</span>}
+          {!isCompact && (
+            <span className="text-[11px] text-slate-300 tabular-figures">
+              {creditBalance ? `${creditBalance.creditsRemaining} cr` : 'Credits'}
+            </span>
+          )}
         </button>
       </div>
     </div>
@@ -250,7 +345,6 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
 
   return (
     <>
-      {/* Desktop Sticky Sidebar */}
       <aside
         className={`hidden lg:block sticky top-0 h-screen shrink-0 transition-[width] duration-200 ${
           collapsed ? 'w-[68px]' : 'w-[248px]'
@@ -259,7 +353,6 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
         {renderNavContent(collapsed)}
       </aside>
 
-      {/* Mobile Slide-Over Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div

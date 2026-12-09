@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { MagicCaption } from '../types/meme';
 import { Sparkles, Wand2, X, RefreshCw, Check, Flame, MessageSquare, AlertCircle } from 'lucide-react';
+import { studioApiFetch } from '../lib/studioApiClient';
 
 interface MagicCaptionModalProps {
   isOpen: boolean;
@@ -37,7 +38,7 @@ export const MagicCaptionModal: React.FC<MagicCaptionModalProps> = ({
     setIsLoading(true);
     setErrorMessage('');
     try {
-      const response = await fetch('/api/magic-captions', {
+      const response = await studioApiFetch('/api/magic-captions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -49,7 +50,9 @@ export const MagicCaptionModal: React.FC<MagicCaptionModalProps> = ({
       });
 
       const data = await response.json();
-      if (data.captions && Array.isArray(data.captions)) {
+      if (!response.ok) {
+        setErrorMessage(data.error || 'Failed to generate captions.');
+      } else if (data.captions && Array.isArray(data.captions)) {
         setCaptions(data.captions);
         if (data.detectedScene) {
           setDetectedScene(data.detectedScene);

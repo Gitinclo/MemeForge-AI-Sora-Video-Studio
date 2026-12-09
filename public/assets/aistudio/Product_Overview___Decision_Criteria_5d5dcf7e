@@ -1,0 +1,33 @@
+﻿What You Are Building: MemeForge AI Sora Video Studio
+At its core, your codebase is a multi-tool AI content creation platform built with React (frontend), Express/Node.js (backend), and Firebase (database/auth).
+Think of it as a "Canva meets AI Video Generator" prototype. Right now, it combines several different creative tools into one single web app:
+1. AI Video & Animation Generators: Interfaces and backend routes meant to connect to AI video providers (like Sora/Magic Hour/Gemini) to turn text prompts or images into short videos.
+2. Meme & Graphic Editor: A client-side canvas/workspace where users can layer text, stickers, or AI-generated images (including SVGs) to make memes and social media posts.
+3. Creator Economy / SaaS Wrapper: Scaffolding for user accounts, subscription tiers (e.g., Free vs. company_team), a marketplace, and social publishing (like direct YouTube uploads).
+Criteria to Decide Your Next Steps
+Because the codebase currently tries to do everything at once—and uses fake/simulated responses for the expensive AI parts—you need to decide what kind of product you actually want to ship.
+Use the following 4 Criteria to choose your direction:
+1. Product Scope (All-in-One vs. Single Killer Feature)
+* The Question: Do you want a massive studio with video, memes, a marketplace, and YouTube uploading, or do you want one tool that works really well?
+* Criteria for Success:
+   * If you are a solo developer, narrow the scope. Pick either an AI Meme Generator or an AI Video Prompt Studio. Cut the marketplace and simulated "Quantum" features until the core tool works end-to-end.
+2. Real AI vs. Free Prototype (Cost & API Keys)
+* The Question: Are you willing to pay for real AI video/image generation APIs (like Google Gemini, OpenAI, or Magic Hour), or is this a portfolio/demo project?
+* Criteria for Success:
+   * If Demo/Portfolio: Keep the simulated responses, strip out the fake subscription/billing tiers, and clearly label the app as a UI/UX interactive demo.
+   * If Real Product: You must plug in real API keys and immediately lock down your backend so strangers cannot drain your bank account (see Security criteria below).
+3. Monetization & Trust (Who Controls Access?)
+* The Question: How will users access paid features?
+* Criteria for Success:
+   * Never trust the user's browser. Right now, a user can open their browser's developer tools and give themselves the highest paid plan (company_team) for free.
+   * To charge money, 100% of subscription checks and AI generation limits must happen on your server.ts backend, verified by a real payment provider (like Stripe), not localStorage or editable Firestore fields.
+4. Target Platform (Web First vs. Mobile App)
+* The Question: Where will people actually use this?
+* Criteria for Success:
+   * Video rendering and canvas editing are heavy on memory and screens. Focus on making the React web app fast, clean, and bug-free first. Treat the Android wrapper (scripts/build-apk-aab.sh) as a secondary step only after the web version is stable.
+Summary Checklist: Where to Start Today
+If you want to take control of this codebase without getting overwhelmed, follow this exact sequence:
+* [ ] Step 1: Pick your core feature. Delete or hide the tabs/workspaces you don't actually plan to build (e.g., hide the Marketplace or Quantum tabs).
+* [ ] Step 2: Connect one real AI endpoint. Get just one route in server.ts (like basic image/meme text generation via Gemini) working with a real API key.
+* [ ] Step 3: Lock the doors. Require users to log in via Firebase before they can call that AI endpoint, so bots cannot spam your API key.
+* [ ] Step 4: Clean up the UI. Break down src/App.tsx so you can easily read and edit the main screen without breaking unrelated features.

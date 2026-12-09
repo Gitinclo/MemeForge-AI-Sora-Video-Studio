@@ -97,6 +97,7 @@ service cloud.firestore {
       allow create: if isValidId(userId) &&
         isOwner(userId) &&
         isValidUserProfile(incoming(), userId) &&
+        incoming().activePlan == 'free' &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
 
@@ -104,9 +105,10 @@ service cloud.firestore {
         isOwner(userId) &&
         isValidUserProfile(incoming(), userId) &&
         incoming().uid == existing().uid &&
+        incoming().activePlan == existing().activePlan &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'activePlan', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
 
       allow delete: if isValidId(userId) && isOwner(userId);
 

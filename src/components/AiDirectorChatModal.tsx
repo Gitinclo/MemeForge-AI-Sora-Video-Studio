@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { studioApiFetch } from '../lib/studioApiClient';
 import {
   MessageSquare,
   Wand2,
@@ -62,7 +63,7 @@ export const AiDirectorChatModal: React.FC<AiDirectorChatModalProps> = ({
     setIsLoading(true);
 
     try {
-      const res = await fetch('/api/chat-director', {
+      const res = await studioApiFetch('/api/chat-director', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -75,8 +76,10 @@ export const AiDirectorChatModal: React.FC<AiDirectorChatModalProps> = ({
       const botMsg: ChatMessage = {
         id: (Date.now() + 1).toString(),
         isUser: false,
-        text: data.reply || 'Check the top text setup vs bottom punchline contrast!',
-        thinkingSteps: data.thinkingSteps || null,
+        text: !res.ok
+          ? data.error || 'Please sign in or wait before sending another prompt.'
+          : data.reply || 'Check the top text setup vs bottom punchline contrast!',
+        thinkingSteps: res.ok ? data.thinkingSteps || null : null,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
       setMessages((prev) => [...prev, botMsg]);

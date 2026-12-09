@@ -371,21 +371,37 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
 
       if ((scope === 'cloud' || scope === 'all') && authReady && user) {
-        const basePath = `users/${user.uid}`;
+        const uid = user.uid;
+        const basePath = `users/${uid}`;
         setIsSyncing(true);
         try {
-          const batch = writeBatch(db);
-          for (const proj of cloudProjects) {
-            batch.delete(doc(db, 'users', user.uid, 'projects', proj.id));
-            cloudRemoved += 1;
-          }
-          for (const draft of youtubeDrafts) {
-            batch.delete(doc(db, 'users', user.uid, 'youtubeDrafts', draft.id));
-            cloudRemoved += 1;
-          }
-          batch.delete(doc(db, 'users', user.uid));
-          cloudRemoved += 1;
-          await batch.commit();
+          const { deleteAllUserCloudDocuments } = await import('../utils/cloudDeletionEngine');
+          const summary = await deleteAllUserCloudDocuments(
+            {
+              listPageIds: async (collectionName, pageSize) => {
+                const subPath = `users/${uid}/${collectionName}`;
+                const pageQuery = query(
+                  collection(db, subPath),
+                  where('ownerId', '==', uid),
+                  limit(pageSize)
+                );
+                const snap = await getDocs(pageQuery);
+                return snap.docs.map((d) => d.id);
+              },
+              deleteBatchIds: async (collectionName, ids) => {
+                const batch = writeBatch(db);
+                for (const id of ids) {
+                  batch.delete(doc(db, 'users', uid, collectionName, id));
+                }
+                await batch.commit();
+              },
+              deleteUserProfile: async () => {
+                await deleteDoc(doc(db, 'users', uid));
+              },
+            },
+            { pageSize: 100, maxBatchSize: 400, maxRetries: 2, retryDelayMs: 200 }
+          );
+          cloudRemoved = summary.totalDeleted;
           setCloudProjects([]);
           setYoutubeDrafts([]);
           setLastSyncedAt(null);
@@ -398,7 +414,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
       return { localRemoved, cloudRemoved };
     },
-    [authReady, user, cloudProjects, youtubeDrafts]
+    [authReady, user]
   );
 
   return (

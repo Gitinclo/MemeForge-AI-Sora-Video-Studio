@@ -29,7 +29,13 @@ fi
 GRADLE_CMD=""
 if [ -x "android/gradlew" ]; then
   GRADLE_CMD="./gradlew"
+elif [ "${REQUIRE_GRADLE_WRAPPER:-false}" = "true" ]; then
+  echo "Error: android/gradlew is required when REQUIRE_GRADLE_WRAPPER=true." >&2
+  echo "Run 'cd android && gradle wrapper --gradle-version 8.11.1' and commit android/gradlew + android/gradle/wrapper/." >&2
+  exit 1
 elif command -v gradle >/dev/null 2>&1; then
+  echo "Warning: android/gradlew not found; falling back to system 'gradle' ($(gradle --version | grep -m1 '^Gradle ' || echo 'unknown version'))." >&2
+  echo "For reproducible CI builds, commit android/gradlew or set REQUIRE_GRADLE_WRAPPER=true." >&2
   GRADLE_CMD="gradle"
 else
   echo "Error: Neither android/gradlew nor system 'gradle' was found." >&2

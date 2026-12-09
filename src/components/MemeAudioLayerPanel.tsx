@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { studioApiFetch } from '../lib/studioApiClient';
 import {
   MemeAudioConfig,
   MemeAudioEffect,
@@ -62,7 +63,7 @@ export const MemeAudioLayerPanel: React.FC<MemeAudioLayerPanelProps> = ({
     setTtsError(null);
     setIsGeneratingTts(true);
     try {
-      const res = await fetch('/api/audio/tts', {
+      const res = await studioApiFetch('/api/audio/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
