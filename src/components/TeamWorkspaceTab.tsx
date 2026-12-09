@@ -1536,7 +1536,18 @@ export const TeamWorkspaceTab: React.FC<TeamWorkspaceTabProps> = ({
                 <div className="flex items-center gap-1.5">
                   <select
                     value={activityCategoryFilter}
-                    onChange={(e) => setActivityCategoryFilter(e.target.value as any)}
+                    onChange={(e) =>
+                      setActivityCategoryFilter(
+                        e.target.value as
+                          | 'all'
+                          | 'production_queue'
+                          | 'vault'
+                          | 'workspace'
+                          | 'review'
+                          | 'rbac'
+                          | 'pipeline'
+                      )
+                    }
                     className="px-2.5 py-1 text-xs bg-slate-950 border border-slate-800 rounded-xl text-slate-300 focus:outline-none focus:border-amber-400"
                   >
                     <option value="all">All Categories</option>

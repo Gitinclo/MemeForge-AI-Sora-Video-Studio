@@ -255,7 +255,7 @@ export const MarketplaceCheckoutModal: React.FC<MarketplaceCheckoutModalProps> =
                       return (
                         <button
                           key={tok.id}
-                          onClick={() => setSelectedCurrency(tok.id as any)}
+                          onClick={() => setSelectedCurrency(tok.id as 'ETH' | 'SOL' | 'MEME')}
                           className={`p-2.5 rounded-xl border text-left transition-all ${
                             isSel
                               ? 'bg-amber-500/20 border-amber-500 text-white shadow-md'
@@ -313,7 +313,7 @@ export const MarketplaceCheckoutModal: React.FC<MarketplaceCheckoutModalProps> =
                     ].map((app) => (
                       <button
                         key={app.id}
-                        onClick={() => setSelectedUpiApp(app.id as any)}
+                        onClick={() => setSelectedUpiApp(app.id as 'gpay' | 'phonepe' | 'paytm' | 'bhim')}
                         className={`p-2 rounded-xl border text-center transition-all ${
                           selectedUpiApp === app.id
                             ? 'bg-emerald-500/20 border-emerald-500 text-white font-bold shadow-md'

@@ -30,6 +30,20 @@ import {
   VideoEngineId,
   VideoEngineProfile,
 } from '../utils/engineMigration2026';
+import { studioApiFetch } from '../lib/studioApiClient';
+
+interface MagicHourDispatchResult {
+  jobId?: string;
+  id?: string;
+  status?: string;
+  simulated?: boolean;
+  engine?: string;
+  migratedFrom?: string;
+  outputUrl?: string;
+  webhookNotice?: string;
+  estimatedEtaSeconds?: number;
+  error?: string;
+}
 
 interface EngineHub2026ModalProps {
   isOpen: boolean;
@@ -55,7 +69,7 @@ export const EngineHub2026Modal: React.FC<EngineHub2026ModalProps> = ({
   const [mhResolution, setMhResolution] = useState<'720p' | '1080p' | '4k'>('4k');
   const [mhDuration, setMhDuration] = useState(10);
   const [mhIsRunning, setMhIsRunning] = useState(false);
-  const [mhResult, setMhResult] = useState<any>(null);
+  const [mhResult, setMhResult] = useState<MagicHourDispatchResult | null>(null);
 
   if (!isOpen) return null;
 
@@ -69,7 +83,7 @@ export const EngineHub2026Modal: React.FC<EngineHub2026ModalProps> = ({
     setMhIsRunning(true);
     setMhResult(null);
     try {
-      const res = await fetch('/api/magic-hour/generate', {
+      const res = await studioApiFetch('/api/magic-hour/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -80,7 +94,7 @@ export const EngineHub2026Modal: React.FC<EngineHub2026ModalProps> = ({
           mode: 'text-to-video',
         }),
       });
-      const data = await res.json();
+      const data = (await res.json()) as MagicHourDispatchResult;
       setMhResult(data);
     } catch (err) {
       // Fallback to local simulator
@@ -632,7 +646,7 @@ export const EngineHub2026Modal: React.FC<EngineHub2026ModalProps> = ({
                       <label className="text-[11px] text-slate-400 font-medium">Resolution</label>
                       <select
                         value={mhResolution}
-                        onChange={(e) => setMhResolution(e.target.value as any)}
+                        onChange={(e) => setMhResolution(e.target.value as '720p' | '1080p' | '4k')}
                         className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-cyan-500"
                       >
                         <option value="720p">720p</option>

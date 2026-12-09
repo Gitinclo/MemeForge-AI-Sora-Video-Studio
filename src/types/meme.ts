@@ -189,3 +189,9 @@ export interface MemeAudioConfig {
   customAudioUrl?: string;
   customAudioName?: string;
 }
+
+export interface MemeExportableCanvasElement extends HTMLCanvasElement {
+  drawCleanForExport?: () => void;
+  restoreInteractiveSelection?: () => void;
+  mozCaptureStream?: (frameRate?: number) => MediaStream;
+}

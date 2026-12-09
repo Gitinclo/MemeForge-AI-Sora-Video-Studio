@@ -280,8 +280,14 @@ export const YouTubePublishTab: React.FC<YouTubePublishTabProps> = ({
         setUploadStatusText(step.text);
       }
 
-      // Send upload request to backend
-      const response = await fetch('/api/youtube/upload', {
+      // Send upload request to backend (only include videoBase64 if an actual video payload exists)
+      const videoPayload =
+        typeof currentMemeCanvasSnapshot === 'string' &&
+        currentMemeCanvasSnapshot.startsWith('data:video/')
+          ? currentMemeCanvasSnapshot
+          : undefined;
+
+      const response = await studioApiFetch('/api/youtube/upload', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -290,16 +296,26 @@ export const YouTubePublishTab: React.FC<YouTubePublishTabProps> = ({
           tags: metadata.tags,
           categoryId: metadata.categoryId,
           privacyStatus: metadata.privacyStatus,
-          videoBase64: currentMemeCanvasSnapshot || undefined,
+          ...(videoPayload ? { videoBase64: videoPayload } : {}),
         }),
       });
 
-      const result = await response.json();
-      if (result.success) {
+      const result = (await response.json()) as {
+        success?: boolean;
+        simulated?: boolean;
+        videoId?: string;
+        watchUrl?: string | null;
+        error?: string;
+      };
+      if (response.ok && result.success) {
         setUploadProgress(100);
-        setUploadStatusText('Upload Complete! Video is live on YouTube.');
-        setUploadedVideoId(result.videoId);
-        setUploadedVideoUrl(result.watchUrl || `https://youtu.be/${result.videoId}`);
+        setUploadStatusText(
+          result.simulated
+            ? 'Simulated YouTube Dry-Run Complete (Not published — connect a YouTube OAuth token for live upload).'
+            : 'Upload Complete! Video is live on YouTube.'
+        );
+        setUploadedVideoId(result.videoId || null);
+        setUploadedVideoUrl(result.watchUrl || null);
       } else {
         throw new Error(result.error || 'Failed to upload video to YouTube');
       }

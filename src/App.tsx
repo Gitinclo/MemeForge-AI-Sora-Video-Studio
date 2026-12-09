@@ -25,6 +25,7 @@ import {
   TransactionRecord,
   MarketplaceListing,
   MemeAudioConfig,
+  MemeExportableCanvasElement,
 } from './types/meme';
 import {
   MEME_AUDIO_EFFECTS,
@@ -806,12 +807,12 @@ export default function App() {
 
   // List current meme on marketplace
   const handleListMemeForSale = (listing: Partial<MarketplaceListing>) => {
-    const canvas = canvasRef.current;
+    const canvas = canvasRef.current as MemeExportableCanvasElement | null;
     let preview = currentImageSrc;
     if (canvas) {
-      (canvas as any).drawCleanForExport?.();
+      canvas.drawCleanForExport?.();
       preview = canvas.toDataURL('image/png', 0.9);
-      (canvas as any).restoreInteractiveSelection?.();
+      canvas.restoreInteractiveSelection?.();
     }
 
     const newListing: MarketplaceListing = {
@@ -844,18 +845,18 @@ export default function App() {
 
   // BUG FIX: Pristine download without selection rectangle baked in
   const handleDownload = (format: 'png' | 'jpeg' | 'webp' = 'png') => {
-    const canvas = canvasRef.current;
+    const canvas = canvasRef.current as MemeExportableCanvasElement | null;
     if (!canvas) return;
 
     // Draw clean without dashed selection box
-    (canvas as any).drawCleanForExport?.();
+    canvas.drawCleanForExport?.();
 
     const mimeType =
       format === 'jpeg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
     const dataUrl = canvas.toDataURL(mimeType, 0.95);
 
     // Restore interactive selection box
-    (canvas as any).restoreInteractiveSelection?.();
+    canvas.restoreInteractiveSelection?.();
 
     const a = document.createElement('a');
     a.href = dataUrl;
@@ -867,16 +868,16 @@ export default function App() {
 
   // BUG FIX: Pristine clipboard copy without selection rectangle baked in
   const handleCopyToClipboard = async () => {
-    const canvas = canvasRef.current;
+    const canvas = canvasRef.current as MemeExportableCanvasElement | null;
     if (!canvas) return;
 
     // Draw clean without dashed selection box
-    (canvas as any).drawCleanForExport?.();
+    canvas.drawCleanForExport?.();
 
     try {
       canvas.toBlob(async (blob) => {
         // Restore interactive selection box
-        (canvas as any).restoreInteractiveSelection?.();
+        canvas.restoreInteractiveSelection?.();
 
         if (!blob) return;
         try {
@@ -891,18 +892,18 @@ export default function App() {
         }
       }, 'image/png');
     } catch (e) {
-      (canvas as any).restoreInteractiveSelection?.();
+      canvas.restoreInteractiveSelection?.();
       console.warn('Clipboard error:', e);
     }
   };
 
   // Capture canvas snapshot and open YouTube Publish Tab
   const handleOpenYouTubePublishFromMeme = () => {
-    const canvas = canvasRef.current;
+    const canvas = canvasRef.current as MemeExportableCanvasElement | null;
     if (canvas) {
-      (canvas as any).drawCleanForExport?.();
+      canvas.drawCleanForExport?.();
       const dataUrl = canvas.toDataURL('image/png', 0.95);
-      (canvas as any).restoreInteractiveSelection?.();
+      canvas.restoreInteractiveSelection?.();
       setCanvasSnapshotForYouTube(dataUrl);
     }
     navigateToTab('youtube');
@@ -932,7 +933,7 @@ export default function App() {
 
   // Export Meme Video (.webm / .mp4) with embedded Audio Track
   const handleExportVideoWithAudio = async () => {
-    const canvas = canvasRef.current;
+    const canvas = canvasRef.current as MemeExportableCanvasElement | null;
     if (!canvas) return;
 
     try {
@@ -940,14 +941,14 @@ export default function App() {
       setExportProgress({ percent: 10, status: 'Preparing audio stream & canvas frames...' });
 
       // Clean canvas without dashed bounding box
-      (canvas as any).drawCleanForExport?.();
+      canvas.drawCleanForExport?.();
 
       const blob = await exportMemeVideoWithAudio(canvas, audioConfig, (percent, status) => {
         setExportProgress({ percent, status });
       });
 
       // Restore interactive selection box
-      (canvas as any).restoreInteractiveSelection?.();
+      canvas.restoreInteractiveSelection?.();
 
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -962,7 +963,7 @@ export default function App() {
       setExportProgress(null);
     } catch (err) {
       console.warn('Video export error:', err);
-      (canvas as any).restoreInteractiveSelection?.();
+      canvas.restoreInteractiveSelection?.();
       setIsExportingVideo(false);
       setExportProgress(null);
     }

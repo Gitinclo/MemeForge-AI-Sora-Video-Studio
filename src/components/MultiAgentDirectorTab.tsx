@@ -17,8 +17,10 @@ import {
   RefreshCw,
 } from 'lucide-react';
 
+import { studioApiFetch } from '../lib/studioApiClient';
+
 interface MultiAgentDirectorTabProps {
-  onApplyCameraAction?: (params: Record<string, any>) => void;
+  onApplyCameraAction?: (params: Record<string, unknown>) => void;
   onSendToQuantum?: (prompt: string) => void;
 }
 
@@ -44,14 +46,14 @@ export const MultiAgentDirectorTab: React.FC<MultiAgentDirectorTabProps> = ({
   const handleConsultCrew = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/api/director/dialogue', {
+      const res = await studioApiFetch('/api/director/dialogue', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ concept }),
       });
-      const data = await res.json();
+      const data = (await res.json()) as { success?: boolean; messages?: DirectorMessage[] };
       if (data.success && Array.isArray(data.messages)) {
-        setMessages((prev) => [...prev, ...data.messages]);
+        setMessages((prev) => [...prev, ...(data.messages ?? [])]);
       }
     } catch (err) {
       console.error(err);

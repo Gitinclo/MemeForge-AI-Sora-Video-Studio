@@ -7,6 +7,10 @@ export interface BillingRouterDeps {
   creditLedger: StudioCreditLedger;
 }
 
+export interface RawBodyRequest extends Request {
+  rawBody?: string;
+}
+
 export function createBillingRouter(deps: BillingRouterDeps): Router {
   const { authMiddleware, creditLedger } = deps;
   const router = Router();
@@ -30,7 +34,9 @@ export function createBillingRouter(deps: BillingRouterDeps): Router {
       });
     }
 
-    const rawBody = JSON.stringify(req.body ?? {});
+    const rawBodyReq = req as RawBodyRequest;
+    const rawBody =
+      typeof rawBodyReq.rawBody === 'string' ? rawBodyReq.rawBody : JSON.stringify(req.body ?? {});
     const signature =
       (typeof req.headers['x-billing-signature'] === 'string' && req.headers['x-billing-signature']) ||
       (typeof req.headers['x-webhook-signature'] === 'string' && req.headers['x-webhook-signature']) ||
@@ -43,10 +49,11 @@ export function createBillingRouter(deps: BillingRouterDeps): Router {
       });
     }
 
-    const { uid, creditsToAdd, plan } = req.body as {
+    const { uid, creditsToAdd, plan, eventId } = req.body as {
       uid?: unknown;
       creditsToAdd?: unknown;
       plan?: unknown;
+      eventId?: unknown;
     };
 
     if (typeof uid !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(uid)) {
@@ -58,15 +65,29 @@ export function createBillingRouter(deps: BillingRouterDeps): Router {
       return res.status(400).json({ error: 'creditsToAdd must be a positive number up to 100,000.' });
     }
 
+    let safeEventId: string | undefined;
+    if (eventId !== undefined && eventId !== null && eventId !== '') {
+      if (typeof eventId !== 'string' || !/^[a-zA-Z0-9_.:-]{1,128}$/.test(eventId)) {
+        return res.status(400).json({ error: 'eventId must be 1-128 safe identifier characters.' });
+      }
+      safeEventId = eventId;
+    }
+
     const validPlan =
       plan === 'starter' || plan === 'pro' || plan === 'free' ? plan : undefined;
 
-    const updated = creditLedger.grantCreditsToUser(uid, parsedCredits, validPlan);
+    const { duplicate, entry } = creditLedger.grantCreditsForWebhookEvent(
+      uid,
+      parsedCredits,
+      validPlan,
+      safeEventId
+    );
     return res.json({
       success: true,
+      duplicate,
       uid,
-      plan: updated.plan,
-      creditsRemaining: updated.creditsRemaining,
+      plan: entry.plan,
+      creditsRemaining: entry.creditsRemaining,
     });
   });
 

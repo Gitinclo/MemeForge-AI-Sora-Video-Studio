@@ -405,3 +405,85 @@ test('Allowlist SVG sanitizer strips active payloads and DNS-checked URL guard b
   assert.equal(clampDiagnosticYear('999999999'), 9999);
   assert.equal(clampDiagnosticYear('-500'), 1970);
 });
+
+test('Webhook verifies exact raw wire bytes and deduplicates replayed eventIds', async () => {
+  const prevSecret = process.env.BILLING_WEBHOOK_SECRET;
+  process.env.BILLING_WEBHOOK_SECRET = 'raw_wire_secret_98765';
+
+  try {
+    await withServer({ userStarterCredits: 10 }, async (baseUrl) => {
+      // Formatted JSON with spaces/newlines (differs from JSON.stringify compact output)
+      const prettyRawBody =
+        '{\n  "uid": "buyer_replay_1",\n  "creditsToAdd": 50,\n  "plan": "pro",\n  "eventId": "evt_unique_001"\n}';
+      const sig = crypto
+        .createHmac('sha256', process.env.BILLING_WEBHOOK_SECRET!)
+        .update(prettyRawBody, 'utf-8')
+        .digest('hex');
+
+      const first = await fetch(`${baseUrl}/api/billing/webhook`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Billing-Signature': `sha256=${sig}`,
+        },
+        body: prettyRawBody,
+      });
+      assert.equal(first.status, 200);
+      const firstBody = (await first.json()) as {
+        duplicate: boolean;
+        creditsRemaining: number;
+        plan: string;
+      };
+      assert.equal(firstBody.duplicate, false);
+      assert.equal(firstBody.creditsRemaining, 60);
+      assert.equal(firstBody.plan, 'pro');
+
+      // Replaying the exact same signed event must NOT double-credit the account
+      const replay = await fetch(`${baseUrl}/api/billing/webhook`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Billing-Signature': `sha256=${sig}`,
+        },
+        body: prettyRawBody,
+      });
+      assert.equal(replay.status, 200);
+      const replayBody = (await replay.json()) as {
+        duplicate: boolean;
+        creditsRemaining: number;
+      };
+      assert.equal(replayBody.duplicate, true);
+      assert.equal(replayBody.creditsRemaining, 60);
+    });
+  } finally {
+    if (prevSecret === undefined) {
+      delete process.env.BILLING_WEBHOOK_SECRET;
+    } else {
+      process.env.BILLING_WEBHOOK_SECRET = prevSecret;
+    }
+  }
+});
+
+test('API returns structured JSON for malformed JSON (400), unknown routes (404), and allows GSI in CSP', async () => {
+  await withServer({}, async (baseUrl) => {
+    const healthRes = await fetch(`${baseUrl}/api/health`);
+    const csp = healthRes.headers.get('content-security-policy') || '';
+    assert.match(csp, /script-src[^;]*https:\/\/accounts\.google\.com/);
+    assert.match(csp, /connect-src[^;]*https:\/\/accounts\.google\.com/);
+
+    const malformed = await fetch(`${baseUrl}/api/expand-prompt`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"prompt": broken-json',
+    });
+    assert.equal(malformed.status, 400);
+    const malformedBody = (await malformed.json()) as { code: string };
+    assert.equal(malformedBody.code, 'INVALID_JSON');
+
+    const missing = await fetch(`${baseUrl}/api/does-not-exist`);
+    assert.equal(missing.status, 404);
+    const missingBody = (await missing.json()) as { code: string };
+    assert.equal(missingBody.code, 'API_NOT_FOUND');
+  });
+});
+

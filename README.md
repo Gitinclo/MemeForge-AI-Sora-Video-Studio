@@ -5,7 +5,7 @@
 [![Version](https://img.shields.io/badge/Release-v2.4.0-06b6d4?style=for-the-badge)](package.json)
 [![Gemini SDK](https://img.shields.io/badge/Gemini%20SDK-4%20Hydrogen%20%7C%203.1%20Flash%20Lite%20%7C%203.8%20TTS-7c3aed?style=for-the-badge&logo=google)](https://ai.google.dev/)
 [![Stack](https://img.shields.io/badge/Stack-React%2019%20%7C%20Vite%208%20%7C%20Express%205%20%7C%20Firebase%2013-22d3ee?style=for-the-badge)](package.json)
-[![Tests](https://img.shields.io/badge/Tests-120%20Passing%20(24%20Files%20%2B%20Emulator)-10b981?style=for-the-badge)](#3-run-automated-tests--validation)
+[![Tests](https://img.shields.io/badge/Tests-122%20Passing%20(24%20Files%20%2B%20Emulator)-10b981?style=for-the-badge)](#3-run-automated-tests--validation)
 [![Deployment](https://img.shields.io/badge/Deploy-Docker%20%7C%20Cloud%20Run%20%7C%20PWA%20%7C%20Android-f59e0b?style=for-the-badge)](DEPLOYMENT.md)
 
 ---
@@ -73,13 +73,13 @@ cp .env.example .env
 
 ### 3. Run Automated Tests & Validation
 ```bash
-# Run TypeScript check, Firestore rules lint, all 120 tests (24 files), Vite build, and bundle budget check:
+# Run TypeScript check, Firestore rules lint, all 122 tests (24 files), Vite build, and bundle budget check:
 npm run validate
 
 # Run individual checks:
 npm run lint                  # tsc --noEmit
 npm run lint:rules            # eslint firestore.rules
-npm test                      # 120 tests across 24 files (unit, API security, deletion, performance)
+npm test                      # 122 tests across 24 files (unit, API security, deletion, performance)
 npm run test:rules:emulator   # Runtime Firestore Emulator authorization tests (requires Java 21)
 npm run build                 # Vite 8 + VitePWA code-split production bundle
 npm run check:bundle          # Verifies <= 500 KB primary entry JS chunk & multi-chunk splitting

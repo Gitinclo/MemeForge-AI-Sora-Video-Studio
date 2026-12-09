@@ -37,13 +37,20 @@ The safety of our users, developers, and creators is paramount. If you discover 
 
 ### 1. API Keys & Secrets Safeguarding
 - Never commit private `.env` files, keystores, or raw API keys to version control.
-- All Gemini API calls are proxied server-side via Express routes (`/api/*`). The client interface never exposes private secret keys directly to browser DOM inspectors.
+- All Gemini and third-party API calls are proxied server-side via modular Express routes (`/api/*`). The client interface never exposes private secret keys to browser DOM inspectors.
 - Use `.env.example` as a template; never put production secrets into example configurations.
 
-### 2. Android Keystore & Publishing Policy
-- **Direct Store Auto-Publish Disabled**: Automated publishing directly to the Google Play Store is disabled across all studio tiers to prevent developer credential theft, keystore exposure, and account hijacking.
-- **Offline Signing**: All APK and AAB packages are compiled strictly for offline testing and local keystore signing.
+### 2. Authentication, Credits & Billing Integrity
+- AI generation routes verify Firebase Google Sign-In RS256 ID tokens natively on the server (`REQUIRE_AUTH_FOR_AI=true` recommended in production) and enforce server-tracked credit budgets with automatic 5xx refunds.
+- Firestore security rules lock user profiles to `activePlan == 'free'` on creation and prevent clients from self-modifying subscription fields on update.
+- Payment top-ups and plan changes are accepted strictly through `POST /api/billing/webhook` using constant-time HMAC-SHA256 verification over exact raw request bytes (`BILLING_WEBHOOK_SECRET`) with `eventId` replay protection.
+- API rate limiting derives client addresses strictly via Express's proxy-aware `req.ip` (`TRUST_PROXY` defaults to `false`).
 
-### 3. Payment & Web3 Security
-- UPI deep links and QR codes use standard NPCI-compliant intent protocols without collecting private user PINs or banking credentials.
-- Web3 wallet signing simulations strictly observe non-custodial paradigms.
+### 3. Input Validation, Output Safety & Privacy
+- Base64 image and video uploads validate real binary file signatures under route-scoped JSON body caps (`2mb` default, `15mb` image routes, `50mb` video upload).
+- Generated SVGs pass through an explicit safe element/attribute allowlist tokenizer, outbound URLs are DNS-verified against private/internal IP ranges, and responses include a Content Security Policy header.
+- In-app **Delete My Data** controls paginate directly through Firestore subcollections (`projects`, `youtubeDrafts`) with retries and preserve user profiles on partial failures.
+
+### 4. Android Keystore & Publishing Policy
+- **Direct Store Auto-Publish Disabled**: Automated publishing directly to the Google Play Store is disabled across all studio tiers to prevent developer credential theft, keystore exposure, and account hijacking.
+- **Offline Signing**: All APK and AAB packages are compiled strictly for offline testing and local keystore signing via environment variables (`KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`).

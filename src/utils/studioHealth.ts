@@ -27,6 +27,8 @@ export interface StudioHealthPayload {
 
 export const REGISTERED_API_ENDPOINTS: string[] = [
   'GET /api/health',
+  'GET /api/account/credits',
+  'POST /api/billing/webhook',
   'GET /api/epoch/verify-time-integrity',
   'GET /api/architecture/06-11-2026',
   'POST /api/magic-captions',

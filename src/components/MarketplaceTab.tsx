@@ -281,7 +281,7 @@ export const MarketplaceTab: React.FC<MarketplaceTabProps> = ({
                       onOpenCheckout({
                         id: item.templateId || item.id,
                         name: item.title,
-                        category: item.category as any,
+                        category: item.category as MemeTemplate['category'],
                         mood: item.mood,
                         tags: [item.mood.toLowerCase(), 'marketplace'],
                         defaultTopText: item.title,

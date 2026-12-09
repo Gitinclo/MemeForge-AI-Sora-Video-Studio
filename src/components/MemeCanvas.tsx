@@ -309,7 +309,10 @@ export const MemeCanvas: React.FC<MemeCanvasProps> = ({
 
   // Expose clean export drawing function on the canvas element for pristine downloads
   useEffect(() => {
-    const canvas = canvasRef.current as any;
+    const canvas = canvasRef.current as (HTMLCanvasElement & {
+      drawCleanForExport?: () => void;
+      restoreInteractiveSelection?: () => void;
+    }) | null;
     if (canvas) {
       canvas.drawCleanForExport = () => drawMeme(false);
       canvas.restoreInteractiveSelection = () => drawMeme(true);

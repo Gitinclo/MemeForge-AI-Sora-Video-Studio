@@ -8,6 +8,7 @@ import {
   QUANTUM_ENGINES_2060,
   calculateQuantumSpacetimeTokens,
 } from '../utils/quantumEngine2060';
+import { studioApiFetch } from '../lib/studioApiClient';
 import {
   Sparkles,
   Zap,
@@ -46,8 +47,25 @@ export const QuantumEngineHubTab: React.FC<QuantumEngineHubTabProps> = ({
   const [audioHarmonics, setAudioHarmonics] = useState<boolean>(true);
   const [cameraChoreography, setCameraChoreography] = useState<'6-Axis Spline' | 'Director Orbit' | 'Quantum Warp' | 'Static Rig'>('6-Axis Spline');
 
+  interface QuantumRenderResult {
+    jobId?: string;
+    simulated?: boolean;
+    status?: string;
+    error?: string;
+    previewUrl?: string;
+    telemetry?: {
+      totalSpacetimeTokens: number;
+      qubitLatticeCoherence: number;
+      odeIntegrationSteps?: number;
+      temporalStabilityIndex?: number;
+      qubitEntanglement?: number;
+    };
+    audioStems?: string[];
+    note?: string;
+  }
+
   const [isRendering, setIsRendering] = useState<boolean>(false);
-  const [renderResult, setRenderResult] = useState<any>(null);
+  const [renderResult, setRenderResult] = useState<QuantumRenderResult | null>(null);
   const [renderProgress, setRenderProgress] = useState<number>(0);
   const [statusMessage, setStatusMessage] = useState<string>('');
 
@@ -66,8 +84,7 @@ export const QuantumEngineHubTab: React.FC<QuantumEngineHubTabProps> = ({
     setStatusMessage('Entangling 1024-qubit lattice & compiling spacetime patches...');
 
     try {
-      // Direct API call to 2060 quantum server route
-      const response = await fetch('/api/quantum/generate', {
+      const response = await studioApiFetch('/api/quantum/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -86,9 +103,12 @@ export const QuantumEngineHubTab: React.FC<QuantumEngineHubTabProps> = ({
       setRenderProgress(65);
       setStatusMessage('Solving Continuous ODE flows & synthesizing audio harmonics...');
 
-      const data = await response.json();
+      const data = (await response.json()) as QuantumRenderResult;
+      if (!response.ok) {
+        throw new Error(data.error || `Quantum preview failed (HTTP ${response.status})`);
+      }
       setRenderProgress(100);
-      setStatusMessage('Quantum render complete!');
+      setStatusMessage(data.simulated ? 'Quantum telemetry preview complete (Simulated).' : 'Quantum render complete!');
       setRenderResult(data);
     } catch (err) {
       console.error(err);
@@ -217,7 +237,7 @@ export const QuantumEngineHubTab: React.FC<QuantumEngineHubTabProps> = ({
                 <label className="text-slate-400 block mb-1.5 font-medium">Spatial Resolution</label>
                 <select
                   value={spatialResolution}
-                  onChange={(e) => setSpatialResolution(e.target.value as any)}
+                  onChange={(e) => setSpatialResolution(e.target.value as '4K-Spatial' | '8K-Master' | '16K-Omni')}
                   className="w-full min-h-[44px] p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-white font-mono text-xs focus:outline-none focus:border-cyan-500 cursor-pointer"
                 >
                   <option value="4K-Spatial">4K Spatial (3840×2160)</option>
@@ -230,7 +250,7 @@ export const QuantumEngineHubTab: React.FC<QuantumEngineHubTabProps> = ({
                 <label className="text-slate-400 block mb-1.5 font-medium">Temporal Resolution</label>
                 <select
                   value={temporalResolution}
-                  onChange={(e) => setTemporalResolution(e.target.value as any)}
+                  onChange={(e) => setTemporalResolution(e.target.value as 'sub-picosecond' | 'continuous-flow' | 'discrete-60fps')}
                   className="w-full min-h-[44px] p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-white font-mono text-xs focus:outline-none focus:border-cyan-500 cursor-pointer"
                 >
                   <option value="continuous-flow">Continuous Spacetime Flow</option>
@@ -243,7 +263,7 @@ export const QuantumEngineHubTab: React.FC<QuantumEngineHubTabProps> = ({
                 <label className="text-slate-400 block mb-1.5 font-medium">ODE Integration Method</label>
                 <select
                   value={odeSolver}
-                  onChange={(e) => setOdeSolver(e.target.value as any)}
+                  onChange={(e) => setOdeSolver(e.target.value as 'dormand-prince-5' | 'rk4' | 'euler')}
                   className="w-full min-h-[44px] p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-white font-mono text-xs focus:outline-none focus:border-cyan-500 cursor-pointer"
                 >
                   <option value="dormand-prince-5">Dormand-Prince 5 (Adaptive)</option>
@@ -258,7 +278,7 @@ export const QuantumEngineHubTab: React.FC<QuantumEngineHubTabProps> = ({
                 <label className="text-slate-400 block mb-1.5 font-medium">Camera Choreography</label>
                 <select
                   value={cameraChoreography}
-                  onChange={(e) => setCameraChoreography(e.target.value as any)}
+                  onChange={(e) => setCameraChoreography(e.target.value as '6-Axis Spline' | 'Director Orbit' | 'Quantum Warp' | 'Static Rig')}
                   className="w-full min-h-[44px] p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-white font-mono text-xs focus:outline-none focus:border-cyan-500 cursor-pointer"
                 >
                   <option value="6-Axis Spline">6-Axis Spline Trajectory</option>

@@ -21,13 +21,26 @@ import {
   RefreshCw,
 } from 'lucide-react';
 
+import { studioApiFetch } from '../lib/studioApiClient';
+
+interface EpochServerVerification {
+  targetYear?: number;
+  targetEpochMs?: number;
+  targetIso?: string;
+  is64BitSafe?: boolean;
+  exceedsSigned32Bit?: boolean;
+  microsecondResolution?: boolean | string;
+  architecture?: string;
+  status?: string;
+}
+
 export const Epoch2060DiagnosticTab: React.FC = () => {
   const [selectedYear, setSelectedYear] = useState<number>(2060);
   const [auditResult, setAuditResult] = useState<EpochDiagnosticResult>(() =>
     simulateTimeTravelAudit(2060)
   );
   const [isVerifying, setIsVerifying] = useState<boolean>(false);
-  const [serverVerification, setServerVerification] = useState<any>(null);
+  const [serverVerification, setServerVerification] = useState<EpochServerVerification | null>(null);
 
   const runAudit = (year: number) => {
     setSelectedYear(year);
@@ -38,8 +51,8 @@ export const Epoch2060DiagnosticTab: React.FC = () => {
   const handleVerifyServerIntegrity = async () => {
     setIsVerifying(true);
     try {
-      const res = await fetch(`/api/epoch/verify-time-integrity?year=${selectedYear}`);
-      const data = await res.json();
+      const res = await studioApiFetch(`/api/epoch/verify-time-integrity?year=${selectedYear}`);
+      const data = (await res.json()) as EpochServerVerification;
       setServerVerification(data);
     } catch (err) {
       console.error(err);

@@ -751,7 +751,16 @@ export async function exportMemeVideoWithAudio(
   }
 
   // 3. Capture Canvas Stream (30fps)
-  const canvasStream = canvas.captureStream ? canvas.captureStream(30) : (canvas as any).mozCaptureStream(30);
+  const mozCanvas = canvas as HTMLCanvasElement & {
+    mozCaptureStream?: (frameRate?: number) => MediaStream;
+  };
+  const canvasStream = canvas.captureStream
+    ? canvas.captureStream(30)
+    : mozCanvas.mozCaptureStream
+      ? mozCanvas.mozCaptureStream(30)
+      : (() => {
+          throw new Error('Canvas stream capture is not supported in this browser.');
+        })();
 
   // 4. Combine Video + Audio tracks into combined stream
   const combinedStream = new MediaStream([

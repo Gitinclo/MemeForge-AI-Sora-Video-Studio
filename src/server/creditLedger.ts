@@ -30,9 +30,11 @@ interface LedgerEntry {
  */
 export class StudioCreditLedger {
   private readonly entries = new Map<string, LedgerEntry>();
+  private readonly processedWebhookEvents = new Set<string>();
   private readonly guestTrialCredits: number;
   private readonly userStarterCredits: number;
   private readonly maxTrackedAccounts: number;
+  private readonly maxTrackedWebhookEvents = 5000;
 
   constructor(options: CreditLedgerOptions = {}) {
     this.guestTrialCredits = Math.max(1, options.guestTrialCredits ?? 15);
@@ -123,6 +125,30 @@ export class StudioCreditLedger {
     }
     entry.updatedAt = Date.now();
     return entry;
+  }
+
+  grantCreditsForWebhookEvent(
+    uid: string,
+    creditsToAdd: number,
+    plan?: 'free' | 'starter' | 'pro',
+    eventId?: string
+  ): { duplicate: boolean; entry: LedgerEntry } {
+    const key = `user:${uid}`;
+    if (eventId) {
+      if (this.processedWebhookEvents.has(eventId)) {
+        return { duplicate: true, entry: this.getOrCreateEntry(key, 'verified') };
+      }
+      if (this.processedWebhookEvents.size >= this.maxTrackedWebhookEvents) {
+        const oldestEvent = this.processedWebhookEvents.values().next().value;
+        if (oldestEvent) this.processedWebhookEvents.delete(oldestEvent);
+      }
+      this.processedWebhookEvents.add(eventId);
+    }
+
+    return {
+      duplicate: false,
+      entry: this.grantCreditsToUser(uid, creditsToAdd, plan),
+    };
   }
 
   middleware(cost: number): RequestHandler {

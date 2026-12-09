@@ -25,10 +25,12 @@ test('buildStudioHealthPayload reports healthy 2.4.0 status and 64-bit Epoch saf
   assert.equal(payload.capabilities.cloudSync, true);
 });
 
-test('REGISTERED_API_ENDPOINTS lists health, TTS, animation, and 2060 architecture routes', () => {
+test('REGISTERED_API_ENDPOINTS lists health, credits, billing webhook, TTS, animation, and 2060 architecture routes', () => {
   assert.ok(REGISTERED_API_ENDPOINTS.includes('GET /api/health'));
+  assert.ok(REGISTERED_API_ENDPOINTS.includes('GET /api/account/credits'));
+  assert.ok(REGISTERED_API_ENDPOINTS.includes('POST /api/billing/webhook'));
   assert.ok(REGISTERED_API_ENDPOINTS.includes('POST /api/audio/tts'));
   assert.ok(REGISTERED_API_ENDPOINTS.includes('POST /api/animation/storyboard'));
   assert.ok(REGISTERED_API_ENDPOINTS.includes('GET /api/architecture/06-11-2026'));
-  assert.equal(REGISTERED_API_ENDPOINTS.length, 15);
+  assert.equal(REGISTERED_API_ENDPOINTS.length, 17);
 });

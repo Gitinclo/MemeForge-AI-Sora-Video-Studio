@@ -1298,7 +1298,7 @@ export const EnterpriseB2BTab: React.FC<EnterpriseB2BTabProps> = ({
                     ].map((motion) => (
                       <button
                         key={motion}
-                        onClick={() => setDirectorSpec({ ...directorSpec, motion: motion as any })}
+                        onClick={() => setDirectorSpec({ ...directorSpec, motion: motion as DirectorCameraSpec['motion'] })}
                         className={`p-2 text-xs rounded-lg border text-center transition-all ${
                           directorSpec.motion === motion
                             ? 'bg-blue-600/15 border-blue-500 text-white font-medium'
@@ -1325,7 +1325,7 @@ export const EnterpriseB2BTab: React.FC<EnterpriseB2BTabProps> = ({
                     ].map((lens) => (
                       <button
                         key={lens}
-                        onClick={() => setDirectorSpec({ ...directorSpec, lensFocalLength: lens as any })}
+                        onClick={() => setDirectorSpec({ ...directorSpec, lensFocalLength: lens as DirectorCameraSpec['lensFocalLength'] })}
                         className={`p-2 text-xs rounded-lg border text-center transition-all ${
                           directorSpec.lensFocalLength === lens
                             ? 'bg-blue-600/15 border-blue-500 text-white font-medium'
@@ -1344,7 +1344,7 @@ export const EnterpriseB2BTab: React.FC<EnterpriseB2BTabProps> = ({
                     <label className="text-xs font-semibold text-slate-300 block">Aperture (Depth of Field)</label>
                     <select
                       value={directorSpec.aperture}
-                      onChange={(e) => setDirectorSpec({ ...directorSpec, aperture: e.target.value as any })}
+                      onChange={(e) => setDirectorSpec({ ...directorSpec, aperture: e.target.value as DirectorCameraSpec['aperture'] })}
                       className="w-full p-2 text-xs bg-slate-950 border border-slate-800 rounded-lg text-slate-200 focus:outline-none focus:border-blue-500"
                     >
                       <option value="f/1.4 Soft Bokeh">f/1.4 Soft Bokeh (Luxury Beauty)</option>
@@ -1358,7 +1358,7 @@ export const EnterpriseB2BTab: React.FC<EnterpriseB2BTabProps> = ({
                     <label className="text-xs font-semibold text-slate-300 block">Shutter Angle (Motion Blur)</label>
                     <select
                       value={directorSpec.shutterAngle}
-                      onChange={(e) => setDirectorSpec({ ...directorSpec, shutterAngle: e.target.value as any })}
+                      onChange={(e) => setDirectorSpec({ ...directorSpec, shutterAngle: e.target.value as DirectorCameraSpec['shutterAngle'] })}
                       className="w-full p-2 text-xs bg-slate-950 border border-slate-800 rounded-lg text-slate-200 focus:outline-none focus:border-blue-500"
                     >
                       <option value="180° Cinema Natural">180° Cinema Natural (24/60fps)</option>
@@ -1847,7 +1847,7 @@ export const EnterpriseB2BTab: React.FC<EnterpriseB2BTabProps> = ({
                   <label className="text-xs font-semibold text-slate-300 block">Enterprise Data Residency Region</label>
                   <select
                     value={securityConfig.cloudRegion}
-                    onChange={(e) => setSecurityConfig({ ...securityConfig, cloudRegion: e.target.value as any })}
+                    onChange={(e) => setSecurityConfig({ ...securityConfig, cloudRegion: e.target.value as EnterpriseSecurityConfig['cloudRegion'] })}
                     className="w-full p-2 text-xs bg-slate-950 border border-slate-800 rounded-lg text-slate-200 focus:outline-none focus:border-blue-500"
                   >
                     <option value="us-east-1">US East (N. Virginia) · HIPAA / SOC 2</option>

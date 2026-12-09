@@ -424,7 +424,7 @@ export class MagicHourClient {
     return res.data;
   }
 
-  async pollUntilComplete(jobId: string, intervalMs = 4000): Promise<{ url: string; metadata: any }> {
+  async pollUntilComplete(jobId: string, intervalMs = 4000): Promise<{ url: string; metadata: Record<string, unknown> }> {
     while (true) {
       const res = await this.client.get(\`/video/jobs/\${jobId}\`);
       const { status, output_url, error } = res.data;
@@ -497,7 +497,7 @@ export class SoraToMagicHourAdapter {
       },
     };
 
-    console.log('[Migration Shim] Forwarding Sora 2 request to Magic Hour API:', magicHourPayload);
+    // Forward translated request to Magic Hour API
 
     // Call Magic Hour API
     const response = await axios.post(this.endpoint, magicHourPayload, {

@@ -32,10 +32,15 @@ const cliArgs = process.argv.slice(2);
 const portFlagIndex = cliArgs.indexOf('--port');
 const hostFlagIndex = cliArgs.indexOf('--host');
 
+const isProductionEnv = process.env.NODE_ENV === 'production';
 const PORT = Number(
   (portFlagIndex !== -1 && cliArgs[portFlagIndex + 1]) ||
     process.env.DEFAULT_APP_PORT ||
-    (process.env.PORT && process.env.PORT !== '8080' ? process.env.PORT : 3000)
+    (isProductionEnv
+      ? process.env.PORT || 3000
+      : process.env.PORT && process.env.PORT !== '8080'
+        ? process.env.PORT
+        : 3000)
 );
 
 const HOST = (hostFlagIndex !== -1 && cliArgs[hostFlagIndex + 1]) || process.env.HOST || '0.0.0.0';
@@ -70,6 +75,20 @@ export interface StudioAppOptions {
   tokenVerifier?: (token: string) => Promise<VerifiedTokenClaims>;
 }
 
+interface RawBodyCaptureRequest extends express.Request {
+  rawBody?: string;
+}
+
+function captureWebhookRawBody(
+  req: express.Request,
+  _res: express.Response,
+  buf: Buffer
+): void {
+  if (req.path === '/api/billing/webhook') {
+    (req as RawBodyCaptureRequest).rawBody = buf.toString('utf-8');
+  }
+}
+
 export function createStudioApp(options: StudioAppOptions = {}) {
   const app = express();
   app.disable('x-powered-by');
@@ -77,7 +96,7 @@ export function createStudioApp(options: StudioAppOptions = {}) {
   app.use(securityHeadersMiddleware);
 
   // Scoped JSON body caps per route cost profile
-  const defaultJsonParser = express.json({ limit: '2mb' });
+  const defaultJsonParser = express.json({ limit: '2mb', verify: captureWebhookRawBody });
   const imageJsonParser = express.json({ limit: '15mb' });
   const videoJsonParser = express.json({ limit: '50mb' });
   const imageRoutes = new Set(['/api/magic-captions', '/api/youtube/generate-metadata']);
@@ -174,6 +193,59 @@ export function createStudioApp(options: StudioAppOptions = {}) {
     })
   );
 
+  // Return structured JSON 404 for unknown API paths instead of falling through to SPA HTML
+  app.use('/api', (_req, res) => {
+    res.status(404).json({
+      error: 'API endpoint not found.',
+      code: 'API_NOT_FOUND',
+    });
+  });
+
+  // Structured JSON error handler preventing stack traces or HTML responses on API failures
+  app.use(
+    (
+      err: unknown,
+      req: express.Request,
+      res: express.Response,
+      next: express.NextFunction
+    ) => {
+      if (res.headersSent) {
+        next(err);
+        return;
+      }
+
+      const typedErr = err as { status?: number; statusCode?: number; type?: string };
+      if (typedErr?.type === 'entity.too.large' || typedErr?.status === 413) {
+        res.status(413).json({
+          error: 'Request payload exceeds the maximum allowed size for this endpoint.',
+          code: 'PAYLOAD_TOO_LARGE',
+        });
+        return;
+      }
+
+      if (err instanceof SyntaxError && (typedErr?.status === 400 || typedErr?.statusCode === 400)) {
+        res.status(400).json({
+          error: 'Malformed JSON request body.',
+          code: 'INVALID_JSON',
+        });
+        return;
+      }
+
+      console.error(
+        `Unhandled server error on ${req.method} ${req.path}:`,
+        getErrorMessage(err, 'Internal server error')
+      );
+      if (req.path.startsWith('/api')) {
+        res.status(500).json({
+          error: 'Internal server error. Please try again.',
+          code: 'INTERNAL_SERVER_ERROR',
+        });
+        return;
+      }
+      res.status(500).send('Internal server error.');
+    }
+  );
+
   return app;
 }
 
@@ -216,6 +288,16 @@ export async function startServer() {
       console.log(`  ➜  Local:   http://localhost:${PORT}/`);
       console.log(`  ➜  Network: http://${HOST}:${PORT}/`);
     });
+
+    const shutdown = (signal: string) => {
+      console.log(`Received ${signal}; shutting down MemeForge Studio gracefully...`);
+      server.close(() => {
+        process.exit(0);
+      });
+      setTimeout(() => process.exit(1), 10_000).unref();
+    };
+    process.once('SIGTERM', () => shutdown('SIGTERM'));
+    process.once('SIGINT', () => shutdown('SIGINT'));
 
     server.on('error', (err: unknown) => {
       console.error('Server failed to start on port', PORT, getErrorMessage(err, 'Unknown server error'));

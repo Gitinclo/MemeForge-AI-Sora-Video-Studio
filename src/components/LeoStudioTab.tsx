@@ -69,6 +69,7 @@ import {
   VIDEO_ENGINES_2026,
   simulateMagicHourJob,
 } from '../utils/engineMigration2026';
+import { studioApiFetch } from '../lib/studioApiClient';
 
 interface LeoStudioTabProps {
   onMemeToVideoPrompt?: (promptText: string) => void;
@@ -163,7 +164,7 @@ export const LeoStudioTab: React.FC<LeoStudioTabProps> = ({
     if (!spec.prompt) return;
     setIsEnhancing(true);
     try {
-      const res = await fetch('/api/expand-prompt', {
+      const res = await studioApiFetch('/api/expand-prompt', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prompt: spec.prompt }),
@@ -184,7 +185,7 @@ export const LeoStudioTab: React.FC<LeoStudioTabProps> = ({
     if (!spec.prompt) return;
     setIsVlmRecaptioning(true);
     try {
-      const res = await fetch('/api/leo/vlm-recaption', {
+      const res = await studioApiFetch('/api/leo/vlm-recaption', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prompt: spec.prompt, resolution: spec.resolution }),
@@ -897,7 +898,7 @@ export const LeoStudioTab: React.FC<LeoStudioTabProps> = ({
                           <span className="text-slate-400">Flow Matching Solver:</span>
                           <select
                             value={flowSolver}
-                            onChange={(e) => setFlowSolver(e.target.value as any)}
+                            onChange={(e) => setFlowSolver(e.target.value as 'Euler' | 'Midpoint' | 'Runge-Kutta 4' | 'DPM-Solver++')}
                             className="bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-slate-200 font-mono"
                           >
                             <option value="Euler">Euler (25 steps)</option>
@@ -1054,7 +1055,7 @@ export const LeoStudioTab: React.FC<LeoStudioTabProps> = ({
                     <span className="text-slate-400">Trajectory:</span>
                     <select
                       value={seedanceTrajectory}
-                      onChange={(e) => setSeedanceTrajectory(e.target.value as any)}
+                      onChange={(e) => setSeedanceTrajectory(e.target.value as 'Bezier Spline' | 'Linear' | 'Cinematic Arc' | 'FPV Corkscrew')}
                       className="bg-slate-900 border border-slate-700 rounded px-2 py-0.5 text-amber-300 text-[10px]"
                     >
                       <option value="Bezier Spline">Bezier Spline (Smooth)</option>
@@ -1111,7 +1112,7 @@ export const LeoStudioTab: React.FC<LeoStudioTabProps> = ({
                     <span className="text-slate-400 text-[11px]">Master Color Profile:</span>
                     <select
                       value={veo3ColorSpace}
-                      onChange={(e) => setVeo3ColorSpace(e.target.value as any)}
+                      onChange={(e) => setVeo3ColorSpace(e.target.value as 'Rec.709' | 'CineLog-C' | 'ACEScg' | 'HDR10+')}
                       className="bg-slate-900 border border-slate-700 rounded px-2 py-0.5 text-blue-300 text-xs"
                     >
                       <option value="Rec.709">Rec.709 (Broadcast Ready)</option>
@@ -1219,7 +1220,7 @@ export const LeoStudioTab: React.FC<LeoStudioTabProps> = ({
                         setIsMhDispatching(true);
                         setMhDispatchStatus(null);
                         try {
-                          const res = await fetch('/api/magic-hour/generate', {
+                          const res = await studioApiFetch('/api/magic-hour/generate', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
@@ -1231,7 +1232,11 @@ export const LeoStudioTab: React.FC<LeoStudioTabProps> = ({
                             }),
                           });
                           const data = await res.json();
-                          setMhDispatchStatus(`Job ${data.jobId || data.id} Dispatched Successfully!`);
+                          setMhDispatchStatus(
+                            data.simulated
+                              ? `Simulated Preview Job ${data.jobId || data.id} (Server Preview)`
+                              : `Job ${data.jobId || data.id} Dispatched Successfully!`
+                          );
                         } catch (e) {
                           setMhDispatchStatus('Simulated Sora Migration Job Sent (Status: 200 OK)');
                         } finally {
@@ -1499,7 +1504,7 @@ export const LeoStudioTab: React.FC<LeoStudioTabProps> = ({
                 </div>
                 <select
                   value={durationInputUnit}
-                  onChange={(e) => setDurationInputUnit(e.target.value as any)}
+                  onChange={(e) => setDurationInputUnit(e.target.value as 'hours' | 'minutes' | 'seconds')}
                   className="bg-slate-900 border border-slate-800 rounded-xl px-2 py-1 text-xs text-slate-300 font-bold focus:outline-none"
                 >
                   <option value="hours">Hours (Max 100h)</option>
@@ -1685,7 +1690,7 @@ export const LeoStudioTab: React.FC<LeoStudioTabProps> = ({
               ].map((tab) => (
                 <button
                   key={tab.id}
-                  onClick={() => setBlueprintActiveTab(tab.id as any)}
+                  onClick={() => setBlueprintActiveTab(tab.id as 'dit' | 'cascade' | 'vlm' | 'stack' | 'opensource' | 'code')}
                   className={`px-3 py-1.5 rounded-xl transition-all ${
                     blueprintActiveTab === tab.id
                       ? 'bg-purple-600 text-white shadow-md shadow-purple-600/30'
