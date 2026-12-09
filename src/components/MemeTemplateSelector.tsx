@@ -154,8 +154,8 @@ export const MemeTemplateSelector: React.FC<MemeTemplateSelectorProps> = ({
       } else {
         setAiError(data.error || 'Failed to generate meme image');
       }
-    } catch (err: any) {
-      setAiError(err.message || 'Error communicating with generation endpoint');
+    } catch (err: unknown) {
+      setAiError(err instanceof Error ? err.message : 'Error communicating with generation endpoint');
     } finally {
       setIsGeneratingAi(false);
     }

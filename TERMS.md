@@ -120,5 +120,5 @@ These Terms shall be governed by and construed in accordance with the laws of In
 
 If you have any questions or concerns regarding these Terms and Conditions, please contact us at:
 
-* **Email:** `lijogeorge1133@gmail.com`
+* **Email:** `legal@memeforge.studio`
 * **Project Maintainer:** MemeForge AI Studio Engineering Team

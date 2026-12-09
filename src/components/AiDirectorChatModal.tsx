@@ -80,7 +80,7 @@ export const AiDirectorChatModal: React.FC<AiDirectorChatModalProps> = ({
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
       setMessages((prev) => [...prev, botMsg]);
-    } catch (e: any) {
+    } catch {
       setMessages((prev) => [
         ...prev,
         {

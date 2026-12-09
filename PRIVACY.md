@@ -20,7 +20,7 @@ This Privacy Policy explains how we collect, use, disclose, and safeguard your i
 
 ### B. Uploaded Images, Canvas Media & Audio
 * **Local In-Browser Processing:** By default, images you upload, text layers you compose, and synthetic audio you generate are rendered locally within your device's browser using HTML5 Canvas, WebGL/WebGPU, and the Web Audio API.
-* **AI Multimodal Vision Inference:** When you invoke the **AI Magic Caption** feature, the image frame is transmitted securely over HTTPS to our server-side API proxy route (`/api/magic-captions`) and forwarded to the Google Gemini API (`gemini-3.8-flash`) strictly to analyze scene context and propose captions. **We do not retain, store, sell, or use your uploaded images to train AI models.**
+* **AI Multimodal Vision & Voiceover Inference:** When you invoke **AI Magic Caption** or **AI Voiceover Narration**, the prompt or image frame is transmitted securely over HTTPS to our server-side API proxy (`/api/magic-captions`, `/api/audio/tts`) and forwarded to the Google Gemini API (`gemini-4-hydrogen` / `gemini-3.8-flash-lite-tts`) strictly to generate captions or audio. **We do not retain, store, sell, or use your uploaded images to train AI models.**
 
 ### C. Automatically Collected Technical Data
 * **Device & Environment Data:** Browser type and version, operating system, display resolution, GPU hardware vendor, and WebGPU compute capabilities (used to determine whether to enable proxy rendering such as 1/16 Super Proxy for 32K projects).
@@ -70,7 +70,7 @@ Depending on your geographic location, you possess specific legal rights regardi
 
 * **Right of Access & Portability:** You may request a copy of the personal information and workspace billing records we hold about you.
 * **Right to Rectification:** You may correct or update your profile name, company details, or GSTIN at any time.
-* **Right to Erasure ("Right to be Forgotten"):** You can clear all local application data, canvas layers, and snapshots by clearing your browser's site data or clicking "Reset Studio". For server-side billing records, you may email us to request deletion, subject to statutory tax record retention requirements.
+* **Right to Erasure ("Right to be Forgotten"):** You can clear all local application data, canvas layers, and snapshots or permanently delete your synced Firestore profile, projects, and YouTube drafts anytime via **Account & Cloud Sync → Privacy & Delete My Data**.
 * **Right to Withdraw Consent:** You may cancel subscription renewals or disconnect your Web3 wallet at any time.
 
 ---
@@ -91,6 +91,6 @@ We may update this Privacy Policy from time to time to reflect changes in our le
 
 If you have questions, feedback, or requests regarding this Privacy Policy or our data protection practices, please contact our Data Protection Team at:
 
-* **Email:** `lijogeorge1133@gmail.com`
+* **Email:** `privacy@memeforge.studio`
 * **Project Maintainer:** MemeForge AI Studio Engineering Team
-* **Address:** AI Studio Developer Platform / MemeForge Studio
+* **Repository:** `https://github.com/Gitinclo/MemeForge-AI-Sora-Video-Studio`

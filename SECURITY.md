@@ -6,9 +6,9 @@ We actively maintain and provide security updates for the following versions of 
 
 | Version | Supported          | Security Status |
 | :------ | :----------------- | :-------------- |
-| 2.3.x   | :white_check_mark: | Current Release (Active Support) |
-| 2.0.x – 2.2.x | :white_check_mark: | Maintenance & Backport Fixes |
-| <= 1.2.x | :x:               | End of Support (Upgrade to 2.3.x) |
+| 2.4.x   | :white_check_mark: | Current Release (Active Support) |
+| 2.0.x – 2.3.x | :white_check_mark: | Maintenance & Backport Fixes |
+| <= 1.2.x | :x:               | End of Support (Upgrade to 2.4.x) |
 
 ---
 
@@ -18,8 +18,8 @@ The safety of our users, developers, and creators is paramount. If you discover 
 
 ### Private Reporting Process
 
-1. **Email Us**: Send a detailed vulnerability report privately to:
-   - **Security Contact**: `lijogeorge1133@gmail.com`
+1. **Private Advisory**: Report vulnerabilities privately via GitHub Security Advisories on `Gitinclo/MemeForge-AI-Sora-Video-Studio` or contact:
+   - **Security Contact**: `security@memeforge.studio`
    - **Subject Line**: `[SECURITY VULNERABILITY] MemeForge Studio - <Brief Description>`
 2. **Include in Your Report**:
    - Detailed description of the vulnerability and potential attack vectors.

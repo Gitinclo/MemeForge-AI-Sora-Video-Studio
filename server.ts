@@ -16,13 +16,19 @@ import {
   recalculateProjectDuration,
 } from './src/utils/textToAnimationEngine';
 import { buildStudioHealthPayload, STUDIO_VERSION } from './src/utils/studioHealth';
+import {
+  clampDiagnosticYear,
+  createRateLimiter,
+  getErrorMessage,
+  sanitizeGeneratedSvg,
+  securityHeadersMiddleware,
+  validateSafeExternalUrl,
+} from './src/server/securityMiddleware';
 
 dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-const app = express();
 
 // Parse CLI flags and environment variables for port & host.
 // In AI Studio / Cloud Run, NGINX listens on 8080 and reverse-proxies to 3000.
@@ -38,9 +44,6 @@ const PORT = Number(
 );
 
 const HOST = (hostFlagIndex !== -1 && cliArgs[hostFlagIndex + 1]) || process.env.HOST || '0.0.0.0';
-
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // Initialize GoogleGenAI SDK on server side with User-Agent header
 const apiKey = process.env.GEMINI_API_KEY || '';
@@ -68,6 +71,7 @@ const ttsAi = new GoogleGenAI({
 
 const ALLOWED_TTS_VOICES = ['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr'] as const;
 const LOCAL_STUDIO_PREVIEW_PATH = '/icon.svg';
+const YOUTUBE_UPLOAD_ALLOWED_HOSTS = ['www.googleapis.com', 'upload.googleapis.com'] as const;
 
 interface MagicCaptionRequest {
   imageBase64?: string;
@@ -75,6 +79,55 @@ interface MagicCaptionRequest {
   tone?: string;
   topic?: string;
 }
+
+interface ChatDirectorMessage {
+  isUser?: boolean;
+  text?: string;
+}
+
+interface DirectorAgentResponse {
+  role?: string;
+  agentName?: string;
+  content?: string;
+  suggestedAction?: {
+    type?: string;
+    description?: string;
+    params?: Record<string, unknown>;
+  };
+}
+
+export interface StudioAppOptions {
+  rateLimitMax?: number;
+  rateLimitWindowMs?: number;
+}
+
+export function createStudioApp(options: StudioAppOptions = {}) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(securityHeadersMiddleware);
+
+  // Use a compact default JSON body limit globally; media-heavy routes opt into 50mb explicitly
+  const largeMediaJsonParser = express.json({ limit: '50mb' });
+  const largeMediaRoutes = new Set([
+    '/api/magic-captions',
+    '/api/youtube/generate-metadata',
+    '/api/youtube/upload',
+  ]);
+
+  app.use((req, res, next) => {
+    if (largeMediaRoutes.has(req.path)) {
+      largeMediaJsonParser(req, res, next);
+      return;
+    }
+    express.json({ limit: '2mb' })(req, res, next);
+  });
+  app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+
+  const apiRateLimiter = createRateLimiter({
+    windowMs: options.rateLimitWindowMs ?? 60_000,
+    maxRequests: options.rateLimitMax ?? 120,
+  });
+  app.use('/api', apiRateLimiter);
 
 app.post('/api/magic-captions', async (req: Request, res: Response) => {
   const { imageBase64, templateName, tone = 'sarcastic', topic = '' } = req.body as MagicCaptionRequest;
@@ -84,7 +137,6 @@ app.post('/api/magic-captions', async (req: Request, res: Response) => {
 
   // Curated high quality contextual backups in case API key is missing or rate limited
   const getFallbackCaptions = () => {
-    const topicText = topic ? ` about ${topic}` : '';
     const presets: Record<string, Array<{ topText: string; bottomText: string; singleLine: string; vibe: string; category: string }>> = {
       sarcastic: [
         { topText: 'Me pretending I understood the assignment', bottomText: 'Five minutes before the deadline', singleLine: 'Me pretending I understood the assignment five minutes before the deadline', vibe: 'Peak Procrastination', category: 'Relatable Pain' },
@@ -116,7 +168,7 @@ app.post('/api/magic-captions', async (req: Request, res: Response) => {
       ]
     };
 
-    const toneKey = presets[tone] ? tone : 'sarcastic';
+    const toneKey = presets[safeTone] ? safeTone : 'sarcastic';
     return presets[toneKey];
   };
 
@@ -125,7 +177,7 @@ app.post('/api/magic-captions', async (req: Request, res: Response) => {
     return res.json({
       success: true,
       captions: fallbackCaptions,
-      detectedScene: templateName || 'Uploaded meme image',
+      detectedScene: safeTemplate || 'Uploaded meme image',
       note: 'Generated contextual comedy captions. For custom live vision analysis, configure your GEMINI_API_KEY in the Secrets panel.'
     });
   }
@@ -136,8 +188,8 @@ You are a world-class viral meme creator and internet comedy writer with deep vi
 Analyze this uploaded meme image / photo in detail:
 1. Identify the key visual content, subjects, visible objects, facial expressions, gestures, and overall scene context.
 2. Formulate exactly 5 distinct, highly relevant, and hilarious meme captions specifically tailored to what is visible in the image.
-User preferred comedy tone: ${tone}.
-${topic ? `User specified context or topic focus: "${topic}".` : ''}
+User preferred comedy tone: ${safeTone}.
+${safeTopic ? `User specified context or topic focus: "${safeTopic}".` : ''}
 
 Requirements for each of the 5 captions:
 - topText: setup line (concise, high impact)
@@ -149,9 +201,9 @@ Requirements for each of the 5 captions:
 detectedScene: A concise, insightful description of the detected objects, characters, expressions, and comedic premise in the image (e.g. "Orange cat staring wide-eyed at a laptop screen with paws on the keyboard").
 `;
 
-    const parts: any[] = [];
+    const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [];
 
-    if (imageBase64 && !imageBase64.includes('image/svg+xml')) {
+    if (typeof imageBase64 === 'string' && imageBase64.length > 0 && !imageBase64.includes('image/svg+xml')) {
       // Clean base64 header if present
       const cleanBase64 = imageBase64.replace(/^data:image\/[a-zA-Z0-9.-]+;base64,/, '');
       const mimeMatch = imageBase64.match(/^data:(image\/[a-zA-Z0-9.-]+);base64,/);
@@ -218,13 +270,12 @@ detectedScene: A concise, insightful description of the detected objects, charac
         detectedScene: templateName || 'Uploaded Meme',
       });
     }
-  } catch (error: any) {
-    console.error('Gemini Magic Caption Error:', error);
+  } catch (error: unknown) {
+    console.error('Gemini Magic Caption Error:', getErrorMessage(error, 'Caption request failed'));
     return res.json({
       success: true,
       captions: getFallbackCaptions(),
-      detectedScene: templateName || 'Meme Template',
-      error: error.message,
+      detectedScene: safeTemplate || 'Meme Template',
     });
   }
 });
@@ -297,10 +348,7 @@ Rules:
     });
 
     const raw = (response.text || '').trim();
-    const svgMatch = raw.match(/<svg[\s\S]*?<\/svg>/i);
-    const cleanedSvg = svgMatch
-      ? svgMatch[0].replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+="[^"]*"/gi, '')
-      : '';
+    const cleanedSvg = sanitizeGeneratedSvg(raw);
 
     const imageUrl = cleanedSvg
       ? `data:image/svg+xml;base64,${Buffer.from(cleanedSvg).toString('base64')}`
@@ -311,9 +359,9 @@ Rules:
       imageUrl,
       engine: cleanedSvg ? 'Gemini 4 Hydrogen Vector Studio' : 'Procedural Vector Scene',
     });
-  } catch (err: any) {
-    console.error('Meme scene generation error:', err);
-    return res.status(500).json({ error: err.message || 'Scene generation failed' });
+  } catch (err: unknown) {
+    console.error('Meme scene generation error:', getErrorMessage(err, 'Scene generation failed'));
+    return res.status(500).json({ error: 'Scene generation failed. Please try again.' });
   }
 });
 
@@ -381,20 +429,34 @@ app.post('/api/audio/tts', async (req: Request, res: Response) => {
       voiceName: validVoice,
       modelUsed: 'gemini-3.8-flash-lite-tts',
     });
-  } catch (err: any) {
-    console.error('Gemini TTS generation error:', err);
-    return res.status(500).json({ error: err.message || 'Voiceover synthesis failed' });
+  } catch (err: unknown) {
+    console.error('Gemini TTS generation error:', getErrorMessage(err, 'Voiceover synthesis failed'));
+    return res.status(500).json({ error: 'Voiceover synthesis failed. Please try again.' });
   }
 });
 
 // 3. AI Co-Director & Meme Copilot Chat Endpoint
 app.post('/api/chat-director', async (req: Request, res: Response) => {
-  const { messages, role = 'Meme Director', deepThinking = false } = req.body;
+  const { messages, role = 'Meme Director', deepThinking = false } = req.body as {
+    messages?: ChatDirectorMessage[];
+    role?: string;
+    deepThinking?: boolean;
+  };
+  const safeRole = typeof role === 'string' ? role.slice(0, 60).trim() || 'Meme Director' : 'Meme Director';
+  const safeMessages = Array.isArray(messages)
+    ? messages
+        .slice(-20)
+        .filter((m) => typeof m?.text === 'string' && m.text.trim().length > 0)
+        .map((m) => ({
+          isUser: Boolean(m.isUser),
+          text: String(m.text).slice(0, 1500).trim(),
+        }))
+    : [];
 
   if (!hasApiKey) {
-    const lastMsg = messages?.[messages.length - 1]?.text || 'help';
+    const lastMsg = safeMessages[safeMessages.length - 1]?.text || 'help';
     return res.json({
-      reply: `[${role} Co-Pilot] For "${lastMsg}": Try exaggerating the contrast between expectations vs reality! Pair a hyper-serious Impact font top text with an absurd, lowercase punchline at the bottom for peak comedic timing.`,
+      reply: `[${safeRole} Co-Pilot] For "${lastMsg}": Try exaggerating the contrast between expectations vs reality! Pair a hyper-serious Impact font top text with an absurd, lowercase punchline at the bottom for peak comedic timing.`,
       thinkingSteps: deepThinking ? [
         'Analyzed comedic premise and contrast ratio',
         'Calibrated font weight (Impact 72pt with 4px black stroke)',
@@ -404,16 +466,16 @@ app.post('/api/chat-director', async (req: Request, res: Response) => {
   }
 
   try {
-    const formattedContents = (messages || []).map((m: any) => ({
+    const formattedContents = safeMessages.map((m) => ({
       role: m.isUser ? 'user' : 'model',
       parts: [{ text: m.text }],
     }));
 
     const response = await ai.models.generateContent({
       model: 'gemini-4-hydrogen',
-      contents: formattedContents,
+      contents: formattedContents.length > 0 ? formattedContents : [{ role: 'user', parts: [{ text: 'Suggest a viral meme concept.' }] }],
       config: {
-        systemInstruction: `You are an elite creative Co-Director and meme strategist specializing in comedic timing, internet subcultures, viral framing, typography choices, and video scene pacing. Your role is: ${role}. Be witty, practical, concise, and give actionable suggestions for text, composition, and colors.`,
+        systemInstruction: `You are an elite creative Co-Director and meme strategist specializing in comedic timing, internet subcultures, viral framing, typography choices, and video scene pacing. Your role is: ${safeRole}. Be witty, practical, concise, and give actionable suggestions for text, composition, and colors.`,
         thinkingConfig: {
           thinkingLevel: deepThinking ? ThinkingLevel.HIGH : ThinkingLevel.LOW,
         },
@@ -428,8 +490,8 @@ app.post('/api/chat-director', async (req: Request, res: Response) => {
         'Synthesized punchy punchline alternative'
       ] : null,
     });
-  } catch (err: any) {
-    console.error('Chat error:', err);
+  } catch (err: unknown) {
+    console.error('Chat error:', getErrorMessage(err, 'Chat request failed'));
     return res.json({
       reply: 'Pro-tip: Increase font size, add a heavy black text outline, and make the bottom text punchy for maximum meme impact!',
     });
@@ -437,7 +499,7 @@ app.post('/api/chat-director', async (req: Request, res: Response) => {
 });
 
 app.post('/api/expand-prompt', async (req: Request, res: Response) => {
-  const { prompt } = req.body;
+  const { prompt } = req.body as { prompt?: unknown };
   const safePrompt = typeof prompt === 'string' ? prompt.slice(0, 500).trim() : '';
   if (!safePrompt) {
     return res.status(400).json({ error: 'Prompt is required' });
@@ -452,23 +514,24 @@ app.post('/api/expand-prompt', async (req: Request, res: Response) => {
   try {
     const response = await ai.models.generateContent({
       model: 'gemini-3.1-flash-lite',
-      contents: `Enhance this short video / meme prompt into an ultra-vivid cinematic prompt for LEO / Veo 3 under 35 words: "${prompt}"`,
+      contents: `Enhance this short video / meme prompt into an ultra-vivid cinematic prompt for LEO / Veo 3 under 35 words: "${safePrompt}"`,
       config: {
         temperature: 0.5,
       },
     });
-    return res.json({ expanded: response.text?.trim() || prompt });
-  } catch (err: any) {
+    return res.json({ expanded: response.text?.trim() || safePrompt });
+  } catch {
     return res.json({
-      expanded: `${prompt}, cinematic 4K resolution, 35mm lens, golden hour volumetric lighting`,
+      expanded: `${safePrompt}, cinematic 4K resolution, 35mm lens, golden hour volumetric lighting`,
     });
   }
 });
 
 // 3.5. Synthetic VLM Dense Re-Captioner (Data Pipeline for DiT 8K Synthesis)
 app.post('/api/leo/vlm-recaption', async (req: Request, res: Response) => {
-  const { prompt, resolution = '8K Cinema Master' } = req.body;
+  const { prompt, resolution = '8K Cinema Master' } = req.body as { prompt?: unknown; resolution?: unknown };
   const safePrompt = typeof prompt === 'string' ? prompt.slice(0, 800).trim() : '';
+  const safeResolution = typeof resolution === 'string' ? resolution.slice(0, 60).trim() : '8K Cinema Master';
 
   if (!safePrompt) {
     return res.status(400).json({ error: 'Prompt is required' });
@@ -489,7 +552,7 @@ app.post('/api/leo/vlm-recaption', async (req: Request, res: Response) => {
   try {
     const vlmInstruction = `
 You are an elite Visual Language Model (VLM) specialized in synthetic data re-captioning for state-of-the-art Diffusion Transformers (DiTs).
-The user gave this raw prompt: "${safePrompt}". Target Resolution: ${resolution}.
+The user gave this raw prompt: "${safePrompt}". Target Resolution: ${safeResolution}.
 Synthesize a dense, hyper-descriptive, photorealistic caption (under 75 words) that specifies:
 1. Precise camera optics (sensor, prime focal length, aperture, motion dynamics).
 2. Volumetric lighting and atmospheric physics (god-rays, fog, subsurface scattering).
@@ -514,8 +577,8 @@ Output only the dense caption.
       lightingPhysics: 'Rayleigh atmospheric scatter, bidirectional subsurface scattering',
       vlmModel: 'Gemini VLM Dense Re-captioner',
     });
-  } catch (err: any) {
-    console.error('VLM re-caption error:', err);
+  } catch (err: unknown) {
+    console.error('VLM re-caption error:', getErrorMessage(err, 'VLM re-caption failed'));
     return res.json({
       success: true,
       recaptioned: fallbackCaption,
@@ -525,7 +588,7 @@ Output only the dense caption.
   }
 });
 
-// 4. Gemini 4 Argon Viral YouTube Metadata Generator
+// 4. Gemini 4 Hydrogen Viral YouTube Metadata Generator
 app.post('/api/youtube/generate-metadata', async (req: Request, res: Response) => {
   const {
     title = '',
@@ -533,10 +596,20 @@ app.post('/api/youtube/generate-metadata', async (req: Request, res: Response) =
     imageBase64,
     tone = 'viral',
     format = 'shorts',
-  } = req.body;
+  } = req.body as {
+    title?: unknown;
+    prompt?: unknown;
+    imageBase64?: unknown;
+    tone?: unknown;
+    format?: unknown;
+  };
+  const safeTitle = typeof title === 'string' ? title.slice(0, 120).trim() : '';
+  const safePrompt = typeof prompt === 'string' ? prompt.slice(0, 500).trim() : '';
+  const safeTone = typeof tone === 'string' ? tone.slice(0, 40).trim() : 'viral';
+  const safeFormat = format === 'standard' ? 'standard' : 'shorts';
 
   const fallbackData = {
-    title: title ? `${title.slice(0, 60)} 🔥 (Wait For The End!)` : 'When The AI Goes Too Far... 💀 (Full Chaos)',
+    title: safeTitle ? `${safeTitle.slice(0, 60)} 🔥 (Wait For The End!)` : 'When The AI Goes Too Far... 💀 (Full Chaos)',
     description: `Watch what happens when visual AI and internet humor collide at 120 FPS!\n\n🎬 Created with MemeForge AI Studio & LEO Cinema Engine.\n🔔 Subscribe for daily viral memes, AI visuals, and cinematic VFX edits.\n\nChapters:\n0:00 The Setup\n0:06 The Twist\n0:15 Absolute Perfection\n\n#Shorts #Meme #AI #LEO #Comedy #Viral #Trending`,
     tags: ['meme', 'ai meme', 'viral shorts', 'leo video', 'comedy', 'funny', 'trending', 'humor'],
     categoryId: '23', // Comedy
@@ -549,7 +622,7 @@ app.post('/api/youtube/generate-metadata', async (req: Request, res: Response) =
     return res.json({
       success: true,
       metadata: fallbackData,
-      modelUsed: 'gemini-4-argon (offline-mode)',
+      modelUsed: 'gemini-4-hydrogen (offline-mode)',
     });
   }
 
@@ -557,10 +630,10 @@ app.post('/api/youtube/generate-metadata', async (req: Request, res: Response) =
     const promptText = `
 You are a top-tier YouTube viral strategist and algorithm specialist.
 Analyze this video concept, preview frame, and prompt:
-- Working title / topic: "${title || prompt || 'Viral Meme / Cinematic Video'}"
-- Visual Prompt context: "${prompt}"
-- Content Format: ${format === 'shorts' ? 'YouTube Shorts (vertical, high retention)' : 'Standard YouTube Video'}
-- Comedic / creative tone: ${tone}
+- Working title / topic: "${safeTitle || safePrompt || 'Viral Meme / Cinematic Video'}"
+- Visual Prompt context: "${safePrompt}"
+- Content Format: ${safeFormat === 'shorts' ? 'YouTube Shorts (vertical, high retention)' : 'Standard YouTube Video'}
+- Comedic / creative tone: ${safeTone}
 
 Your goal: Produce maximum Click-Through-Rate (CTR) and Audience Retention (AVD).
 Output a JSON object with:
@@ -573,9 +646,9 @@ Output a JSON object with:
 7. "hookAnalysis": 2 sentences explaining why this hook works on the YouTube algorithm.
 `;
 
-    const parts: any[] = [];
+    const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [];
 
-    if (imageBase64 && !imageBase64.includes('image/svg+xml')) {
+    if (typeof imageBase64 === 'string' && imageBase64.length > 0 && !imageBase64.includes('image/svg+xml')) {
       const cleanBase64 = imageBase64.replace(/^data:image\/[a-zA-Z0-9.-]+;base64,/, '');
       const mimeMatch = imageBase64.match(/^data:(image\/[a-zA-Z0-9.-]+);base64,/);
       parts.push({
@@ -629,12 +702,11 @@ Output a JSON object with:
       },
       modelUsed: 'gemini-4-hydrogen',
     });
-  } catch (error: any) {
-    console.error('YouTube Metadata Generation Error:', error);
+  } catch (error: unknown) {
+    console.error('YouTube Metadata Generation Error:', getErrorMessage(error, 'Metadata generation failed'));
     return res.json({
       success: true,
       metadata: fallbackData,
-      error: error.message,
     });
   }
 });
@@ -703,9 +775,8 @@ app.post('/api/youtube/upload', async (req: Request, res: Response) => {
       if (!initResponse.ok) {
         const errText = await initResponse.text();
         console.error('YouTube API Init Error:', initResponse.status, errText);
-        // If OAuth token was rejected or quota exceeded, fall back gracefully with clear message
         return res.status(initResponse.status).json({
-          error: `YouTube API Error (${initResponse.status}): ${errText}`,
+          error: `YouTube API rejected the upload session (HTTP ${initResponse.status}). Verify your Google OAuth token and quota.`,
           statusCode: initResponse.status,
         });
       }
@@ -713,25 +784,40 @@ app.post('/api/youtube/upload', async (req: Request, res: Response) => {
       const locationUri = initResponse.headers.get('location');
 
       if (locationUri && videoBuffer) {
+        // Validate the resumable upload URI strictly against Google's upload hosts before transmitting bytes
+        const validatedLocation = validateSafeExternalUrl(locationUri, {
+          allowedHosts: YOUTUBE_UPLOAD_ALLOWED_HOSTS,
+        });
+        if (!validatedLocation.valid || !validatedLocation.normalizedUrl) {
+          return res.status(502).json({
+            error: 'YouTube returned an invalid upload destination URL.',
+          });
+        }
+
         // Upload the actual binary video stream
-        const uploadResponse = await fetch(locationUri, {
+        const uploadResponse = await fetch(validatedLocation.normalizedUrl, {
           method: 'PUT',
           headers: {
             'Content-Type': mimeType,
             'Content-Length': videoBuffer.length.toString(),
           },
-          body: new Uint8Array(videoBuffer) as any,
+          body: new Uint8Array(videoBuffer),
         });
 
         if (!uploadResponse.ok) {
           const uploadErr = await uploadResponse.text();
+          console.error('YouTube Upload Chunk Error:', uploadResponse.status, uploadErr);
           return res.status(uploadResponse.status).json({
-            error: `YouTube Upload Chunk Error: ${uploadErr}`,
+            error: `YouTube upload failed during media transfer (HTTP ${uploadResponse.status}).`,
           });
         }
 
-        const uploadResult = await uploadResponse.json();
-        const videoId = uploadResult.id;
+        const uploadResult = (await uploadResponse.json()) as {
+          id?: string;
+          snippet?: { title?: string };
+          status?: { privacyStatus?: string };
+        };
+        const videoId = uploadResult.id || '';
         return res.json({
           success: true,
           videoId: videoId,
@@ -747,9 +833,9 @@ app.post('/api/youtube/upload', async (req: Request, res: Response) => {
         resumableSessionUri: locationUri,
         message: 'Resumable session initiated successfully',
       });
-    } catch (apiError: any) {
-      console.error('YouTube Upload Exception:', apiError);
-      return res.status(500).json({ error: apiError.message || 'YouTube upload failed' });
+    } catch (apiError: unknown) {
+      console.error('YouTube Upload Exception:', getErrorMessage(apiError, 'YouTube upload failed'));
+      return res.status(500).json({ error: 'YouTube upload failed. Please try again.' });
     }
   }
 
@@ -770,21 +856,51 @@ app.post('/api/youtube/upload', async (req: Request, res: Response) => {
 // Magic Hour 2026 API Migration & Dispatch Endpoint
 app.post('/api/magic-hour/generate', async (req: Request, res: Response) => {
   try {
-    const { prompt, resolution = '1080p', duration = 10, fps = 60, mode = 'text-to-video', sourceVideoUrl } = req.body;
-    const safePrompt = typeof prompt === 'string' ? prompt.slice(0, 500) : 'Cinematic 8K video';
+    const {
+      prompt,
+      resolution = '1080p',
+      duration = 10,
+      fps = 60,
+      mode = 'text-to-video',
+      sourceVideoUrl,
+    } = req.body as {
+      prompt?: unknown;
+      resolution?: unknown;
+      duration?: unknown;
+      fps?: unknown;
+      mode?: unknown;
+      sourceVideoUrl?: unknown;
+    };
+    const safePrompt = typeof prompt === 'string' ? prompt.slice(0, 500).trim() : 'Cinematic 8K video';
+    const safeResolution = typeof resolution === 'string' ? resolution.slice(0, 24).trim() : '1080p';
+    const safeDuration = Math.max(1, Math.min(360000, Number(duration) || 10));
+    const safeFps = Math.max(12, Math.min(240, Number(fps) || 60));
+    const safeMode = mode === 'video-to-video' ? 'video-to-video' : 'text-to-video';
+
+    let validatedSourceUrl: string | undefined;
+    if (safeMode === 'video-to-video') {
+      const urlCheck = validateSafeExternalUrl(sourceVideoUrl);
+      if (!urlCheck.valid || !urlCheck.normalizedUrl) {
+        return res.status(400).json({
+          error: urlCheck.reason || 'A valid public HTTPS sourceVideoUrl is required for video-to-video mode.',
+        });
+      }
+      validatedSourceUrl = urlCheck.normalizedUrl;
+    }
+
     const jobId = 'mh_' + Math.random().toString(36).substring(2, 10);
 
     // If an external MAGIC_HOUR_API_KEY is configured in environment, forward to real API
     const magicHourKey = process.env.MAGIC_HOUR_API_KEY;
     if (magicHourKey && !magicHourKey.includes('placeholder')) {
       try {
-        const mhEndpoint = mode === 'video-to-video'
+        const mhEndpoint = safeMode === 'video-to-video'
           ? 'https://api.magichour.ai/v1/video/video-to-video'
           : 'https://api.magichour.ai/v1/video/generate';
 
-        const mhPayload = mode === 'video-to-video'
-          ? { source_video_url: sourceVideoUrl, style_prompt: safePrompt, denoise_strength: 0.65 }
-          : { prompt: safePrompt, resolution: resolution.toLowerCase(), duration_seconds: duration, fps };
+        const mhPayload = safeMode === 'video-to-video'
+          ? { source_video_url: validatedSourceUrl, style_prompt: safePrompt, denoise_strength: 0.65 }
+          : { prompt: safePrompt, resolution: safeResolution.toLowerCase(), duration_seconds: safeDuration, fps: safeFps };
 
         const mhRes = await fetch(mhEndpoint, {
           method: 'POST',
@@ -796,7 +912,7 @@ app.post('/api/magic-hour/generate', async (req: Request, res: Response) => {
         });
 
         if (mhRes.ok) {
-          const mhData = await mhRes.json();
+          const mhData = (await mhRes.json()) as Record<string, unknown>;
           return res.json({
             success: true,
             migratedFrom: 'sora-2',
@@ -804,8 +920,8 @@ app.post('/api/magic-hour/generate', async (req: Request, res: Response) => {
             ...mhData,
           });
         }
-      } catch (externalErr) {
-        console.warn('Magic Hour upstream call failed, falling back to simulated migration runner:', externalErr);
+      } catch (externalErr: unknown) {
+        console.warn('Magic Hour upstream call failed, falling back to simulated migration runner:', getErrorMessage(externalErr, 'Upstream error'));
       }
     }
 
@@ -819,15 +935,16 @@ app.post('/api/magic-hour/generate', async (req: Request, res: Response) => {
       outputUrl: LOCAL_STUDIO_PREVIEW_PATH,
       specs: {
         prompt: safePrompt,
-        resolution,
-        durationSeconds: duration,
-        fps,
-        mode,
+        resolution: safeResolution,
+        durationSeconds: safeDuration,
+        fps: safeFps,
+        mode: safeMode,
       },
       webhookNotice: 'Async job completed with Sora API compatibility layer active.',
     });
-  } catch (err: any) {
-    return res.status(500).json({ error: err.message || 'Magic Hour dispatch failed' });
+  } catch (err: unknown) {
+    console.error('Magic Hour dispatch error:', getErrorMessage(err, 'Magic Hour dispatch failed'));
+    return res.status(500).json({ error: 'Magic Hour dispatch failed. Please try again.' });
   }
 });
 
@@ -839,7 +956,6 @@ app.post('/api/magic-hour/generate', async (req: Request, res: Response) => {
 app.post('/api/quantum/generate', async (req: Request, res: Response) => {
   try {
     const {
-      prompt = 'Quantum nebula vortex with holographic chromatic aberration',
       engine = 'q-dit-2060-ultra',
       temporalResolution = 'continuous-flow',
       spatialResolution = '8K-Master',
@@ -848,7 +964,11 @@ app.post('/api/quantum/generate', async (req: Request, res: Response) => {
       durationSeconds = 8,
       audioHarmonics = true,
       cameraChoreography = '6-Axis Spline',
-    } = req.body;
+    } = req.body as Record<string, unknown>;
+
+    const safeFps = Math.max(1, Math.min(1000, Number(fps) || 60));
+    const safeDuration = Math.max(1, Math.min(360000, Number(durationSeconds) || 8));
+    const safeSpatial = typeof spatialResolution === 'string' ? spatialResolution : '8K-Master';
 
     const epochMs = Date.now();
     const is64Bit = epochMs > 0 && epochMs <= Number.MAX_SAFE_INTEGER;
@@ -859,8 +979,8 @@ app.post('/api/quantum/generate', async (req: Request, res: Response) => {
       '8K-Master': 4.0,
       '16K-Omni': 16.0,
     };
-    const mult = resMultipliers[spatialResolution] || 2.0;
-    const tokenCount = Math.round(fps * durationSeconds * 2048 * mult);
+    const mult = resMultipliers[safeSpatial] || 2.0;
+    const tokenCount = Math.round(safeFps * safeDuration * 2048 * mult);
 
     return res.json({
       success: true,
@@ -869,11 +989,11 @@ app.post('/api/quantum/generate', async (req: Request, res: Response) => {
       isoTimestamp: new Date(epochMs).toISOString(),
       is64BitSafe: is64Bit,
       engine,
-      spatialResolution,
+      spatialResolution: safeSpatial,
       temporalResolution,
       odeSolver,
-      fps,
-      durationSeconds,
+      fps: safeFps,
+      durationSeconds: safeDuration,
       cameraChoreography,
       telemetry: {
         totalSpacetimeTokens: tokenCount,
@@ -891,15 +1011,20 @@ app.post('/api/quantum/generate', async (req: Request, res: Response) => {
         : [],
       previewUrl: LOCAL_STUDIO_PREVIEW_PATH,
     });
-  } catch (err: any) {
-    return res.status(500).json({ error: err.message || 'Quantum render dispatch failed' });
+  } catch (err: unknown) {
+    console.error('Quantum render error:', getErrorMessage(err, 'Quantum render dispatch failed'));
+    return res.status(500).json({ error: 'Quantum render dispatch failed.' });
   }
 });
 
 // 2. Autonomous Multi-Agent Director Deliberation Route
 app.post('/api/director/dialogue', async (req: Request, res: Response) => {
   try {
-    const { concept = 'Cybernetic cityscape with volumetric holographic billboards' } = req.body;
+    const rawConcept = (req.body as { concept?: unknown })?.concept;
+    const concept =
+      typeof rawConcept === 'string' && rawConcept.trim()
+        ? rawConcept.slice(0, 500).trim()
+        : 'Cybernetic cityscape with volumetric holographic billboards';
 
     if (hasApiKey) {
       try {
@@ -927,10 +1052,10 @@ Provide output as a JSON array of 4 items with structure:
           },
         });
 
-        const parsed = JSON.parse(response.text || '[]');
+        const parsed = JSON.parse(response.text || '[]') as DirectorAgentResponse[];
         if (Array.isArray(parsed) && parsed.length > 0) {
           const timestamp = Date.now();
-          const messages = parsed.map((m: any, idx: number) => ({
+          const messages = parsed.slice(0, 8).map((m, idx) => ({
             id: `msg_${timestamp}_${idx}`,
             role: m.role || 'director',
             agentName: m.agentName || 'Agent',
@@ -940,8 +1065,8 @@ Provide output as a JSON array of 4 items with structure:
           }));
           return res.json({ success: true, messages });
         }
-      } catch (geminiErr) {
-        console.warn('Gemini director dialogue fallback triggered:', geminiErr);
+      } catch (geminiErr: unknown) {
+        console.warn('Gemini director dialogue fallback triggered:', getErrorMessage(geminiErr, 'Fallback'));
       }
     }
 
@@ -999,15 +1124,16 @@ Provide output as a JSON array of 4 items with structure:
     ];
 
     return res.json({ success: true, messages: fallbackMessages });
-  } catch (err: any) {
-    return res.status(500).json({ error: err.message || 'Director dialogue failed' });
+  } catch (err: unknown) {
+    console.error('Director dialogue error:', getErrorMessage(err, 'Director dialogue failed'));
+    return res.status(500).json({ error: 'Director dialogue failed.' });
   }
 });
 
 // 3. Epoch 2060 Diagnostic & Time-Warp Health Verification
 app.get('/api/epoch/verify-time-integrity', (req: Request, res: Response) => {
-  const targetYear = parseInt(req.query.year as string, 10) || 2060;
-  const simulatedDate = new Date(`${targetYear}-01-01T00:00:00.000Z`);
+  const targetYear = clampDiagnosticYear(req.query.year, 2060);
+  const simulatedDate = new Date(Date.UTC(targetYear, 0, 1, 0, 0, 0));
   const epochMs = simulatedDate.getTime();
   const Y2038_ROLLOVER_MS = 2147483647 * 1000;
 
@@ -1295,8 +1421,9 @@ Allowed camera motions: ${VALID_CAMERA_MOTIONS.join(', ')}`,
       success: true,
       project: fallbackProject,
     });
-  } catch (err: any) {
-    return res.status(500).json({ error: err.message || 'Animation storyboard generation failed' });
+  } catch (err: unknown) {
+    console.error('Animation storyboard error:', getErrorMessage(err, 'Animation storyboard generation failed'));
+    return res.status(500).json({ error: 'Animation storyboard generation failed.' });
   }
 });
 
@@ -1310,9 +1437,13 @@ app.get('/api/health', (_req: Request, res: Response) => {
   );
 });
 
+  return app;
+}
+
 // Vite middleware in dev or static files in production
-async function startServer() {
+export async function startServer() {
   try {
+    const app = createStudioApp();
     if (process.env.NODE_ENV !== 'production') {
       const fs = await import('fs');
       const { createServer } = await import('vite');
@@ -1331,8 +1462,10 @@ async function startServer() {
           let template = fs.readFileSync(indexPath, 'utf-8');
           template = await vite.transformIndexHtml(url, template);
           res.status(200).set({ 'Content-Type': 'text/html' }).end(template);
-        } catch (e: any) {
-          vite.ssrFixStacktrace(e);
+        } catch (e: unknown) {
+          if (e instanceof Error) {
+            vite.ssrFixStacktrace(e);
+          }
           next(e);
         }
       });
@@ -1350,14 +1483,19 @@ async function startServer() {
       console.log(`  Server running on http://${HOST}:${PORT}\n`);
     });
 
-    server.on('error', (err: any) => {
-      console.error('Server failed to start on port', PORT, err);
+    server.on('error', (err: unknown) => {
+      console.error('Server failed to start on port', PORT, getErrorMessage(err, 'Unknown server error'));
       process.exit(1);
     });
-  } catch (error) {
-    console.error('Failed to initialize server:', error);
+  } catch (error: unknown) {
+    console.error('Failed to initialize server:', getErrorMessage(error, 'Initialization error'));
     process.exit(1);
   }
 }
 
-startServer();
+const isDirectEntry =
+  typeof process.argv[1] === 'string' && path.resolve(process.argv[1]) === path.resolve(__filename);
+
+if (isDirectEntry) {
+  void startServer();
+}

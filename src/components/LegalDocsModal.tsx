@@ -141,7 +141,7 @@ export const LegalDocsModal: React.FC<LegalDocsModalProps> = ({
               <section className="space-y-1.5">
                 <h4 className="text-sm font-bold text-white">4. Your Rights (GDPR, CCPA &amp; DPDPA)</h4>
                 <p>
-                  You have the right to access, rectify, or erase your personal information. Client project data can be purged instantly by clearing browser site storage. For billing inquiries, contact us at <code>lijogeorge1133@gmail.com</code>.
+                  You have the right to access, rectify, or erase your personal information. You can purge local browser drafts or permanently erase synced Firestore projects anytime from <strong>Account &amp; Cloud Sync → Delete My Data</strong>. For billing or privacy inquiries, contact us at <code>privacy@memeforge.studio</code>.
                 </p>
               </section>
             </div>

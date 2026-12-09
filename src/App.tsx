@@ -1,27 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, Suspense, lazy } from 'react';
 import { MemeCanvas } from './components/MemeCanvas';
 import { MemeToolbar } from './components/MemeToolbar';
 import { MemeTemplateSelector } from './components/MemeTemplateSelector';
-import { MagicCaptionModal } from './components/MagicCaptionModal';
-import { LeoStudioTab } from './components/LeoStudioTab';
-import { TeamWorkspaceTab } from './components/TeamWorkspaceTab';
-import { AiDirectorChatModal } from './components/AiDirectorChatModal';
-import { AndroidPackageModal } from './components/AndroidPackageModal';
-import { MarketplaceTab } from './components/MarketplaceTab';
-import { MarketplaceCheckoutModal } from './components/MarketplaceCheckoutModal';
-import { SubscriptionModal } from './components/SubscriptionModal';
-import { PWAInstallButton } from './components/PWAInstallButton';
-import { CinemaVfxEditorTab } from './components/CinemaVfxEditorTab';
-import { YouTubePublishTab } from './components/YouTubePublishTab';
-import { EnterpriseB2BTab } from './components/EnterpriseB2BTab';
-import { LegalDocsModal } from './components/LegalDocsModal';
-import { HoloSpatialCanvasTab } from './components/HoloSpatialCanvasTab';
-import { QuantumEngineHubTab } from './components/QuantumEngineHubTab';
-import { MultiAgentDirectorTab } from './components/MultiAgentDirectorTab';
-import { Epoch2060DiagnosticTab } from './components/Epoch2060DiagnosticTab';
-import { UnifiedTimelineTab } from './components/UnifiedTimelineTab';
-import { TextToAnimationTab } from './components/TextToAnimationTab';
-import { HardwareArchitectureModal } from './components/HardwareArchitectureModal';
 import { StudioSidebar, STUDIO_NAV_ITEMS, StudioTab } from './components/StudioSidebar';
 import { CloudProjectsDrawer } from './components/CloudProjectsDrawer';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -53,45 +33,61 @@ import {
 } from './utils/dragDropUtils';
 import {
   Wand2,
-  Sparkles,
   Download,
   Copy,
-  Layers,
   Film,
-  Users,
-  MessageSquare,
-  RotateCcw,
   Plus,
-  Sliders,
   Check,
-  Flame,
-  Camera,
-  Share2,
-  Smartphone,
-  Package,
-  ShoppingBag,
   Coins,
-  CreditCard,
-  Music,
-  Volume2,
   Play,
   Square,
-  Crown,
-  Building2,
-  Boxes,
   SquarePlay as Youtube,
-  Briefcase,
-  Box,
-  Cpu,
-  ShieldCheck,
-  MoreVertical,
-  X,
-  Server,
-  BookOpen,
-  Clapperboard,
   Cloud,
   Menu,
 } from 'lucide-react';
+
+// Code-split secondary workspaces and heavy modals on demand to keep initial load fast
+const LeoStudioTab = lazy(() => import('./components/LeoStudioTab').then((m) => ({ default: m.LeoStudioTab })));
+const TeamWorkspaceTab = lazy(() => import('./components/TeamWorkspaceTab').then((m) => ({ default: m.TeamWorkspaceTab })));
+const MarketplaceTab = lazy(() => import('./components/MarketplaceTab').then((m) => ({ default: m.MarketplaceTab })));
+const CinemaVfxEditorTab = lazy(() => import('./components/CinemaVfxEditorTab').then((m) => ({ default: m.CinemaVfxEditorTab })));
+const YouTubePublishTab = lazy(() => import('./components/YouTubePublishTab').then((m) => ({ default: m.YouTubePublishTab })));
+const EnterpriseB2BTab = lazy(() => import('./components/EnterpriseB2BTab').then((m) => ({ default: m.EnterpriseB2BTab })));
+const HoloSpatialCanvasTab = lazy(() => import('./components/HoloSpatialCanvasTab').then((m) => ({ default: m.HoloSpatialCanvasTab })));
+const QuantumEngineHubTab = lazy(() => import('./components/QuantumEngineHubTab').then((m) => ({ default: m.QuantumEngineHubTab })));
+const MultiAgentDirectorTab = lazy(() => import('./components/MultiAgentDirectorTab').then((m) => ({ default: m.MultiAgentDirectorTab })));
+const Epoch2060DiagnosticTab = lazy(() => import('./components/Epoch2060DiagnosticTab').then((m) => ({ default: m.Epoch2060DiagnosticTab })));
+const UnifiedTimelineTab = lazy(() => import('./components/UnifiedTimelineTab').then((m) => ({ default: m.UnifiedTimelineTab })));
+const TextToAnimationTab = lazy(() => import('./components/TextToAnimationTab').then((m) => ({ default: m.TextToAnimationTab })));
+
+const MagicCaptionModal = lazy(() => import('./components/MagicCaptionModal').then((m) => ({ default: m.MagicCaptionModal })));
+const AiDirectorChatModal = lazy(() => import('./components/AiDirectorChatModal').then((m) => ({ default: m.AiDirectorChatModal })));
+const AndroidPackageModal = lazy(() => import('./components/AndroidPackageModal').then((m) => ({ default: m.AndroidPackageModal })));
+const MarketplaceCheckoutModal = lazy(() => import('./components/MarketplaceCheckoutModal').then((m) => ({ default: m.MarketplaceCheckoutModal })));
+const SubscriptionModal = lazy(() => import('./components/SubscriptionModal').then((m) => ({ default: m.SubscriptionModal })));
+const LegalDocsModal = lazy(() => import('./components/LegalDocsModal').then((m) => ({ default: m.LegalDocsModal })));
+const HardwareArchitectureModal = lazy(() => import('./components/HardwareArchitectureModal').then((m) => ({ default: m.HardwareArchitectureModal })));
+
+const WorkspaceLoadingSkeleton: React.FC = () => (
+  <div
+    role="status"
+    aria-live="polite"
+    className="rounded-2xl border border-slate-800/80 bg-[#0d1320] p-6 space-y-5 animate-pulse"
+  >
+    <div className="flex items-center justify-between gap-4">
+      <div className="space-y-2">
+        <div className="h-5 w-48 rounded-lg bg-slate-800" />
+        <div className="h-3.5 w-72 rounded bg-slate-800/70" />
+      </div>
+      <div className="h-9 w-32 rounded-lg bg-slate-800" />
+    </div>
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div className="lg:col-span-7 h-72 rounded-xl bg-slate-900 border border-slate-800/70" />
+      <div className="lg:col-span-5 h-72 rounded-xl bg-slate-900 border border-slate-800/70" />
+    </div>
+    <span className="sr-only">Loading studio workspace...</span>
+  </div>
+);
 
 export default function App() {
   const { user, cloudProjects, saveProjectToCloud } = useFirebase();
@@ -1129,6 +1125,7 @@ export default function App() {
 
         {/* Main Studio Viewport */}
         <main className="flex-1 max-w-[1360px] w-full mx-auto p-4 sm:p-6 space-y-6">
+        <Suspense fallback={<WorkspaceLoadingSkeleton />}>
         {/* 2060 TAB 1: QUANTUM-TEMPORAL DIT ENGINE HUB */}
         {activeTab === 'quantum' && (
           <QuantumEngineHubTab
@@ -1340,7 +1337,7 @@ export default function App() {
                     <button
                       onClick={handleOpenYouTubePublishFromMeme}
                       className="px-3.5 py-2 bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-600 text-white text-xs font-black rounded-xl shadow-md shadow-red-600/30 transition-all flex items-center gap-1.5"
-                      title="Publish Meme to YouTube with Gemini 4 Argon"
+                      title="Publish Meme to YouTube with Gemini 4 Hydrogen"
                     >
                       <Youtube className="w-3.5 h-3.5" />
                       <span className="hidden sm:inline">Publish to YouTube</span>
@@ -1477,72 +1474,83 @@ export default function App() {
             }}
           />
         )}
+        </Suspense>
       </main>
 
-      {/* Floating Magic Caption Modal */}
-      <MagicCaptionModal
-        isOpen={isMagicCaptionOpen}
-        onClose={() => setIsMagicCaptionOpen(false)}
-        onSelectCaption={handleApplyMagicCaption}
-        currentImagePreview={currentImageSrc}
-        templateName={activeTemplate?.name || 'Custom Image'}
-      />
+      {/* Lazy-Loaded Studio Modals (fetched only when opened) */}
+      <Suspense fallback={null}>
+        {isMagicCaptionOpen && (
+          <MagicCaptionModal
+            isOpen={isMagicCaptionOpen}
+            onClose={() => setIsMagicCaptionOpen(false)}
+            onSelectCaption={handleApplyMagicCaption}
+            currentImagePreview={currentImageSrc}
+            templateName={activeTemplate?.name || 'Custom Image'}
+          />
+        )}
 
-      {/* Floating AI Co-Director Chat Modal */}
-      <AiDirectorChatModal
-        isOpen={isDirectorChatOpen}
-        onClose={() => setIsDirectorChatOpen(false)}
-      />
+        {isDirectorChatOpen && (
+          <AiDirectorChatModal
+            isOpen={isDirectorChatOpen}
+            onClose={() => setIsDirectorChatOpen(false)}
+          />
+        )}
 
-      {/* Floating Android APK & AAB Packaging Modal */}
-      <AndroidPackageModal
-        isOpen={isAndroidModalOpen}
-        onClose={() => setIsAndroidModalOpen(false)}
-      />
+        {isAndroidModalOpen && (
+          <AndroidPackageModal
+            isOpen={isAndroidModalOpen}
+            onClose={() => setIsAndroidModalOpen(false)}
+          />
+        )}
 
-      {/* Floating Marketplace Crypto & UPI Checkout Modal */}
-      <MarketplaceCheckoutModal
-        isOpen={isCheckoutOpen}
-        onClose={() => setIsCheckoutOpen(false)}
-        onSwitchToMemeStudio={() => {
-          setIsCheckoutOpen(false);
-          setActiveTab('meme');
-        }}
-        template={checkoutTemplate}
-        wallet={wallet}
-        onSuccessCrypto={handleSuccessCrypto}
-        onSuccessUpi={handleSuccessUpi}
-        onDepositFaucet={handleDepositFaucet}
-      />
+        {isCheckoutOpen && (
+          <MarketplaceCheckoutModal
+            isOpen={isCheckoutOpen}
+            onClose={() => setIsCheckoutOpen(false)}
+            onSwitchToMemeStudio={() => {
+              setIsCheckoutOpen(false);
+              setActiveTab('meme');
+            }}
+            template={checkoutTemplate}
+            wallet={wallet}
+            onSuccessCrypto={handleSuccessCrypto}
+            onSuccessUpi={handleSuccessUpi}
+            onDepositFaucet={handleDepositFaucet}
+          />
+        )}
 
-      {/* India Creator Pro (₹999 / mo) & Team Enterprise (₹99,999 / mo) Subscription Modal */}
-      <SubscriptionModal
-        isOpen={isSubscriptionModalOpen}
-        onClose={() => setIsSubscriptionModalOpen(false)}
-        subscription={subscription}
-        initialPlanCategory={subscriptionModalCategory}
-        onUpdateSubscription={(updated) => {
-          setSubscription(updated);
-          try {
-            localStorage.setItem('memeforge_subscription', JSON.stringify(updated));
-          } catch (e) {
-            console.error(e);
-          }
-        }}
-      />
+        {isSubscriptionModalOpen && (
+          <SubscriptionModal
+            isOpen={isSubscriptionModalOpen}
+            onClose={() => setIsSubscriptionModalOpen(false)}
+            subscription={subscription}
+            initialPlanCategory={subscriptionModalCategory}
+            onUpdateSubscription={(updated) => {
+              setSubscription(updated);
+              try {
+                localStorage.setItem('memeforge_subscription', JSON.stringify(updated));
+              } catch (e) {
+                console.error(e);
+              }
+            }}
+          />
+        )}
 
-      {/* Terms & Privacy Policy Legal Modal */}
-      <LegalDocsModal
-        isOpen={legalDocModal !== null}
-        onClose={() => setLegalDocModal(null)}
-        initialDoc={legalDocModal || 'terms'}
-      />
+        {legalDocModal !== null && (
+          <LegalDocsModal
+            isOpen={legalDocModal !== null}
+            onClose={() => setLegalDocModal(null)}
+            initialDoc={legalDocModal || 'terms'}
+          />
+        )}
 
-      {/* Hardware Architecture Modal */}
-      <HardwareArchitectureModal
-        isOpen={isArchModalOpen}
-        onClose={() => setIsArchModalOpen(false)}
-      />
+        {isArchModalOpen && (
+          <HardwareArchitectureModal
+            isOpen={isArchModalOpen}
+            onClose={() => setIsArchModalOpen(false)}
+          />
+        )}
+      </Suspense>
 
       {/* Account & Firestore Cloud Sync Drawer */}
       <CloudProjectsDrawer

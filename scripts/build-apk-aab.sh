@@ -1,51 +1,60 @@
 #!/usr/bin/env bash
-set -e
+set -euo pipefail
 
 # ==============================================================================
 # MemeForge AI & LEO Video Studio - Android Build Automation (APK & AAB)
 # ==============================================================================
 
 echo "======================================================================"
-echo "🚀 Building MemeForge AI Studio - Android APK & AAB Packages"
+echo "Building MemeForge AI Studio - Android APK & AAB Packages"
 echo "======================================================================"
 
 # 1. Build Web Assets
 echo "[1/4] Compiling Vite production web bundle..."
 npm run build
+npm run check:bundle
 
-# 2. Check or initialize Capacitor Android
+# 2. Verify Capacitor Android project and sync assets
 if [ ! -d "android" ]; then
-  echo "[2/4] Initializing Android Native Project with Capacitor..."
-  npx cap add android || true
-else
+  echo "Error: android/ directory is missing. Run 'npx cap add android' first." >&2
+  exit 1
+fi
+
+if command -v npx >/dev/null 2>&1 && [ -f "capacitor.config.json" ]; then
   echo "[2/4] Syncing web assets to native Android project..."
-  npx cap sync android || true
+  npx cap sync android
 fi
 
-# 3. Build APK (Direct Device Installation)
-echo "[3/4] Compiling Android Package Kit (.apk)..."
-if [ -d "android" ]; then
-  cd android
-  # Build debug APK
-  ./gradlew assembleDebug || gradle assembleDebug || true
-  # Build release APK
-  ./gradlew assembleRelease || gradle assembleRelease || true
-  cd ..
-  echo "✅ APK generated: android/app/build/outputs/apk/release/app-release-unsigned.apk"
-  echo "✅ Debug APK:     android/app/build/outputs/apk/debug/app-debug.apk"
+# Resolve Gradle executable strictly without swallowing failures
+GRADLE_CMD=""
+if [ -x "android/gradlew" ]; then
+  GRADLE_CMD="./gradlew"
+elif command -v gradle >/dev/null 2>&1; then
+  GRADLE_CMD="gradle"
+else
+  echo "Error: Neither android/gradlew nor system 'gradle' was found." >&2
+  exit 1
 fi
 
-# 4. Build Android App Bundle (.aab - Google Play Store Publishing)
-echo "[4/4] Compiling Android App Bundle (.aab) for Google Play..."
-if [ -d "android" ]; then
+# 3. Build Debug & Release APKs
+echo "[3/4] Compiling Android APKs..."
+(
   cd android
-  ./gradlew bundleRelease || gradle bundleRelease || true
-  cd ..
-  echo "✅ AAB generated: android/app/build/outputs/bundle/release/app-release.aab"
-fi
+  "$GRADLE_CMD" assembleDebug
+  "$GRADLE_CMD" assembleRelease
+)
+
+# 4. Build Android App Bundle (.aab)
+echo "[4/4] Compiling Android App Bundle (.aab)..."
+(
+  cd android
+  "$GRADLE_CMD" bundleRelease
+)
 
 echo "======================================================================"
-echo "🎉 ANDROID BUILD PROCESS COMPLETE!"
-echo "   • Direct Install APK : android/app/build/outputs/apk/debug/app-debug.apk"
-echo "   • Play Store AAB    : android/app/build/outputs/bundle/release/app-release.aab"
+echo "Android build completed cleanly:"
+[ -f "android/app/build/outputs/apk/debug/app-debug.apk" ] && echo "  - Debug APK:   android/app/build/outputs/apk/debug/app-debug.apk"
+[ -f "android/app/build/outputs/apk/release/app-release.apk" ] && echo "  - Signed APK:  android/app/build/outputs/apk/release/app-release.apk"
+[ -f "android/app/build/outputs/apk/release/app-release-unsigned.apk" ] && echo "  - Unsigned APK: android/app/build/outputs/apk/release/app-release-unsigned.apk"
+[ -f "android/app/build/outputs/bundle/release/app-release.aab" ] && echo "  - Release AAB: android/app/build/outputs/bundle/release/app-release.aab"
 echo "======================================================================"

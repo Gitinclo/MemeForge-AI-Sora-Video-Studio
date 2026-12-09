@@ -88,8 +88,8 @@ export const MemeAudioLayerPanel: React.FC<MemeAudioLayerPanelProps> = ({
         loop: false,
         delaySec: 0,
       });
-    } catch (err: any) {
-      setTtsError(err.message || 'Unable to generate AI voiceover.');
+    } catch (err: unknown) {
+      setTtsError(err instanceof Error ? err.message : 'Unable to generate AI voiceover.');
     } finally {
       setIsGeneratingTts(false);
     }

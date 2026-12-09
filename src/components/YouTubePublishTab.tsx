@@ -238,7 +238,7 @@ export const YouTubePublishTab: React.FC<YouTubePublishTabProps> = ({
           ...fallback,
         }));
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Gemini 4 Hydrogen error:', err);
       const fallback = generateLocalFallbackMetadata({
         title: currentMemeTitle || 'Viral AI Masterpiece',
@@ -302,9 +302,11 @@ export const YouTubePublishTab: React.FC<YouTubePublishTabProps> = ({
       } else {
         throw new Error(result.error || 'Failed to upload video to YouTube');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('YouTube upload failed:', err);
-      setUploadError(err.message || 'YouTube upload encountered an error. Please try again.');
+      setUploadError(
+        err instanceof Error ? err.message : 'YouTube upload encountered an error. Please try again.'
+      );
     } finally {
       setIsUploading(false);
     }

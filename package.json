@@ -19,8 +19,9 @@
     "clean": "node -e \"const fs=require('fs');['dist','server.js'].forEach(p=>{try{fs.rmSync(p,{recursive:true,force:true})}catch(e){}})\"",
     "lint": "tsc --noEmit",
     "lint:rules": "eslint firestore.rules",
-    "test": "tsx --test src/utils/hardwareArchitect2026.test.ts src/utils/epoch2060Validator.test.ts src/utils/hologramSpatialEngine.test.ts src/utils/quantumEngine2060.test.ts src/utils/b2bEnterpriseEngine.test.ts src/utils/memeAudioEngine.test.ts src/data/memeEmojis.test.ts src/data/unifiedTimeline.test.ts src/data/tierCodex.test.ts src/utils/textToAnimationEngine.test.ts src/utils/studioHealth.test.ts src/utils/videoDurationUtils.test.ts src/utils/subscriptionUtils.test.ts src/utils/cinemaEngine.test.ts src/utils/youtubeUploadUtils.test.ts src/utils/leo8kEngine.test.ts src/utils/engineMigration2026.test.ts src/utils/dragDropUtils.test.ts src/utils/aiDanceEngine.test.ts tests/meme-logic.test.ts tests/firestore-rules-spec.test.ts",
-    "validate": "npm run lint && npm run lint:rules && npm run test && npm run build"
+    "check:bundle": "node scripts/check-bundle-budget.mjs",
+    "test": "tsx --test src/utils/hardwareArchitect2026.test.ts src/utils/epoch2060Validator.test.ts src/utils/hologramSpatialEngine.test.ts src/utils/quantumEngine2060.test.ts src/utils/b2bEnterpriseEngine.test.ts src/utils/memeAudioEngine.test.ts src/data/memeEmojis.test.ts src/data/unifiedTimeline.test.ts src/data/tierCodex.test.ts src/utils/textToAnimationEngine.test.ts src/utils/studioHealth.test.ts src/utils/videoDurationUtils.test.ts src/utils/subscriptionUtils.test.ts src/utils/cinemaEngine.test.ts src/utils/youtubeUploadUtils.test.ts src/utils/leo8kEngine.test.ts src/utils/engineMigration2026.test.ts src/utils/dragDropUtils.test.ts src/utils/aiDanceEngine.test.ts tests/meme-logic.test.ts tests/firestore-rules-spec.test.ts tests/server-api.test.ts",
+    "validate": "npm run lint && npm run lint:rules && npm run test && npm run build && npm run check:bundle"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

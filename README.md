@@ -5,7 +5,7 @@
 [![Version](https://img.shields.io/badge/Release-v2.4.0-06b6d4?style=for-the-badge)](package.json)
 [![Gemini SDK](https://img.shields.io/badge/Gemini%20SDK-4%20Hydrogen%20%7C%203.1%20Flash%20Lite%20%7C%203.8%20TTS-7c3aed?style=for-the-badge&logo=google)](https://ai.google.dev/)
 [![Stack](https://img.shields.io/badge/Stack-React%2019%20%7C%20Vite%208%20%7C%20Express%205%20%7C%20Firebase%2013-22d3ee?style=for-the-badge)](package.json)
-[![Tests](https://img.shields.io/badge/Tests-106%20Passing%20(21%20Files)-10b981?style=for-the-badge)](#3-run-automated-tests--validation)
+[![Tests](https://img.shields.io/badge/Tests-113%20Passing%20(22%20Files)-10b981?style=for-the-badge)](#3-run-automated-tests--validation)
 [![PWA & Android](https://img.shields.io/badge/PWA%20%26%20Android-Offline%20Ready%20%7C%20Hardened-f59e0b?style=for-the-badge&logo=android)](#-android-build-instructions)
 
 ---
@@ -82,14 +82,15 @@ cp .env.example .env
 
 ### 3. Run Automated Tests & Validation
 ```bash
-# Run TypeScript check, Firestore rules lint, all 106 unit tests, and Vite production build:
+# Run TypeScript check, Firestore rules lint, all 113 tests (unit + API), Vite build, and bundle budget check:
 npm run validate
 
 # Or run individually:
-npm run lint        # tsc --noEmit
-npm run lint:rules  # eslint firestore.rules
-npm test            # 106 tests across 21 test files via tsx --test
-npm run build       # Vite 8 + VitePWA production bundle
+npm run lint          # tsc --noEmit
+npm run lint:rules    # eslint firestore.rules
+npm test              # 113 tests across 22 test files via tsx --test
+npm run build         # Vite 8 + VitePWA code-split production bundle
+npm run check:bundle  # Verifies <= 500 KB primary entry JS chunk & multi-chunk splitting
 ```
 
 ### 4. Start the Full-Stack Development Server
@@ -149,19 +150,21 @@ All AI keys stay strictly server-side behind Express 5 `/api/*` endpoints (`15` 
 ## Project Directory Structure
 
 ```text
-├── .github/workflows/build.yml        # CI matrix (Node 20.x & 22.x): lint, lint:rules, 106 tests, build
-├── android/                           # Hardened Capacitor native Android Gradle project
+├── .github/workflows/build.yml        # CI matrix (Node 20.x & 22.x): lint, lint:rules, 113 tests, build, bundle budget
+├── AUDIT_REPORT.md                    # Full 7-dimension repository audit report with verified before/after metrics
+├── android/                           # Hardened Capacitor native Android Gradle project (v2.4.0)
 ├── eslint.config.mjs                  # ESLint security-rules config for firestore.rules
 ├── firebase-applet-config.json        # Provisioned Firebase web SDK & Firestore database config
 ├── firebase-blueprint.json            # Firestore data schema & collection structure blueprint
 ├── firestore.rules                    # Deployed Eight Pillars Firestore security rules
 ├── public/                            # PWA icons, manifest.webmanifest & Chronicles lore asset
-├── scripts/                           # APK/AAB build script & PWA icon generator
+├── scripts/                           # Hardened APK/AAB build script, bundle budget check & PWA icon generator
 ├── tests/
 │   ├── firestore-rules-spec.test.ts   # Firestore rules invariants & cloudSyncUtils unit tests
-│   └── meme-logic.test.ts             # Word wrap, mood filter & Web3/UPI wallet tests
+│   ├── meme-logic.test.ts             # Word wrap, mood filter & Web3/UPI wallet tests
+│   └── server-api.test.ts             # Live Express 5 HTTP integration, security header, URL & rate-limit tests
 ├── src/
-│   ├── components/                    # Modular studio tabs, sidebar, CloudProjectsDrawer, OfflineIndicator, ErrorBoundary & modals
+│   ├── components/                    # Modular studio tabs (lazy-loaded), sidebar, CloudProjectsDrawer, OfflineIndicator & ErrorBoundary
 │   │   ├── StudioSidebar.tsx          # Collapsible 248px studio navigation rail
 │   │   ├── CloudProjectsDrawer.tsx    # Google Sign-In, cloud projects/drafts sync & Delete My Data
 │   │   ├── OfflineIndicator.tsx       # Live offline status banner
@@ -177,19 +180,21 @@ All AI keys stay strictly server-side behind Express 5 `/api/*` endpoints (`15` 
 │   │   └── usePWAInstall.ts           # BeforeInstallPrompt & standalone install state hook
 │   ├── lib/
 │   │   └── firebase.ts                # Firebase App, Auth, Firestore initialization & structured error helper
+│   ├── server/
+│   │   └── securityMiddleware.ts      # Security headers, URL/SVG/year validators & sliding-window rate limiter
 │   ├── types/                         # TypeScript models (meme, subscription, cinemaEngine, future2060, b2bEnterprise, etc.)
 │   ├── utils/                         # Renderers, ODE math, audio PCM, cloudSyncUtils, studioHealth & unit tests
-│   ├── App.tsx                        # Sidebar + top-bar shell integrating all 13 workspaces & Cloud Sync
+│   ├── App.tsx                        # Sidebar + top-bar shell with React.lazy code-splitting across 13 workspaces
 │   └── main.tsx                       # React 19 root mount wrapped in ErrorBoundary & FirebaseProvider
-├── server.ts                          # Express 5 backend proxying GenAI SDK & serving Vite 8 middleware
-├── vite.config.ts                     # Vite 8 + React + Tailwind v4 + VitePWA Workbox configuration
-└── package.json                       # v2.4.0 dependencies, scripts (lint, lint:rules, test, validate, build)
+├── server.ts                          # Express 5 app factory (createStudioApp) proxying GenAI SDK & Vite 8 middleware
+├── vite.config.ts                     # Vite 8 + React + Tailwind v4 + Rollup manualChunks + VitePWA configuration
+└── package.json                       # v2.4.0 dependencies & scripts (lint, lint:rules, test, build, check:bundle, validate)
 ```
 
 ---
 
 ## Security, Legal & Licensing
 
-- **[Security Policy (SECURITY.md)](SECURITY.md)** · **[Privacy Policy (PRIVACY.md)](PRIVACY.md)** · **[Terms of Service (TERMS.md)](TERMS.md)** · **[Apache License 2.0 (LICENSE)](LICENSE)**
+- **[Full Audit Report (AUDIT_REPORT.md)](AUDIT_REPORT.md)** · **[Security Policy (SECURITY.md)](SECURITY.md)** · **[Privacy Policy (PRIVACY.md)](PRIVACY.md)** · **[Terms of Service (TERMS.md)](TERMS.md)** · **[Apache License 2.0 (LICENSE)](LICENSE)**
 
 Licensed under **Apache License, Version 2.0**.

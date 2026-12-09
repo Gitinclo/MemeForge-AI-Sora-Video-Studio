@@ -57,9 +57,9 @@ export const MagicCaptionModal: React.FC<MagicCaptionModalProps> = ({
       } else {
         setErrorMessage('Failed to generate captions. Please try another tone or topic.');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error fetching magic captions:', err);
-      setErrorMessage(err.message || 'Network error fetching captions.');
+      setErrorMessage(err instanceof Error ? err.message : 'Network error fetching captions.');
     } finally {
       setIsLoading(false);
     }

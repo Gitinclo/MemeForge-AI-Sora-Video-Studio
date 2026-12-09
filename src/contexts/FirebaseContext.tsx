@@ -217,8 +217,9 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setAuthError(null);
     try {
       await signInWithPopup(auth, googleProvider);
-    } catch (err: any) {
-      const code = err?.code || '';
+    } catch (err: unknown) {
+      const firebaseErr = err as { code?: string; message?: string };
+      const code = typeof firebaseErr?.code === 'string' ? firebaseErr.code : '';
       const msg =
         code === 'auth/popup-closed-by-user'
           ? 'Sign-in cancelled.'
@@ -228,7 +229,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           ? 'This preview domain is not yet authorized for Firebase Auth.'
           : code === 'auth/internal-error'
           ? 'Google sign-in popup could not complete inside this browser context. Try opening the app in a new tab or allowing third-party pop-ups.'
-          : err?.message || 'Google sign-in failed.';
+          : (err instanceof Error ? err.message : 'Google sign-in failed.');
       setAuthError(msg);
     }
   }, []);
